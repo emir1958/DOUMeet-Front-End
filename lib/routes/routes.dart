@@ -24,8 +24,10 @@ import 'package:dou_meet/screens/users/users.dart';
 import 'package:dou_meet/screens/chatScreen/chat.dart';
 import 'package:dou_meet/screens/chatScreen/channelChat.dart';
 import 'package:dou_meet/screens/channel_info/channel_info.dart';
-import 'package:dou_meet/screens/login/forgot_password.dart';
- 
+import 'package:dou_meet/screens/login/forgot_password_email.dart';
+import 'package:dou_meet/screens/login/verify_code.dart';
+import 'package:dou_meet/screens/login/reset_password.dart';
+
 class AppRoutes {
   static String splash = '/splash';
   static String onboardingOne = "/onboarding_one";
@@ -52,7 +54,9 @@ class AppRoutes {
   static String chat = "/chatP";
   static String channelChat = "/channelChatP";
   static String channelInfo = "/channelInfo";
-  static String forgotPassword = "/forgot_password";
+  static String forgotPasswordEmail = "/forgot_password_email";
+  static String verifyCode = "/verify-code";
+  static String resetPassword = "/reset-password";
   static List<GetPage> routes = [
     GetPage(name: splash, page: () => const SplashScreen()),
     GetPage(name: onboardingOne, page: () => const OnboardingOne()),
@@ -79,6 +83,8 @@ class AppRoutes {
     GetPage(name: chat, page: () => const ChatPage()),
     GetPage(name: channelChat, page: () => const ChannelChatPage()),
     GetPage(name: channelInfo, page: () => const ChannelInfo()),
-    GetPage(name: forgotPassword, page: () => const ForgotPassword()),
+    GetPage(name: forgotPasswordEmail, page: () => const ForgotPasswordEmail()),
+    GetPage(name: verifyCode, page: () => const VerifyCode()),
+    GetPage(name: resetPassword, page: () => const ResetPassword()),
   ];
 }

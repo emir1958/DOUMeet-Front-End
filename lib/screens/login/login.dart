@@ -7,33 +7,33 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: unused_import
 import 'package:http/http.dart' as http;
- 
+
 class Login extends StatefulWidget {
   const Login({super.key});
- 
+
   @override
   // ignore: library_private_types_in_public_api
   _LoginState createState() => _LoginState();
 }
- 
+
 class _LoginState extends State<Login> {
   bool _isPasswordVisible = false;
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
- 
+
   Future<void> _login() async {
     final String email = _emailController.text.trim();
     final String password = _passwordController.text.trim();
- 
+
     if (email.isEmpty || password.isEmpty) {
       _showPopup('Hatalı Giriş!',
           'Lütfen bilgilerini kontrol et ve tekrar dene.', false);
       return;
     }
- 
+
     try {
       final response = await LoginService.login(email, password);
- 
+
       if (response.statusCode == 200) {
         _showPopup('Başarılı Giriş!', 'Giriş başarılı.', true);
         await Future.delayed(const Duration(seconds: 2));
@@ -48,7 +48,7 @@ class _LoginState extends State<Login> {
       _showPopup('Hata!', 'Bir hata oluştu: $e', false);
     }
   }
- 
+
   void _showPopup(String title, String message, bool isSuccess) {
     showDialog(
       context: context,
@@ -99,12 +99,12 @@ class _LoginState extends State<Login> {
       },
     );
   }
- 
+
   @override
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
     final double screenHeight = MediaQuery.of(context).size.height;
- 
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -216,7 +216,7 @@ class _LoginState extends State<Login> {
                   ),
                   TextButton(
                     onPressed: () {
-                      Get.toNamed('/forgot_password');
+                      Get.toNamed('/forgot_password_email');
                     },
                     child: const Text(
                       "Şifremi Unuttum",
@@ -236,7 +236,7 @@ class _LoginState extends State<Login> {
       ),
     );
   }
- 
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
@@ -270,7 +270,7 @@ class _LoginState extends State<Login> {
       ),
     );
   }
- 
+
   Widget _buildPasswordField() {
     return TextField(
       controller: _passwordController,

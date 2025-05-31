@@ -17,7 +17,8 @@ class DeleteMyAccount extends StatefulWidget {
 class _DeleteMyAccountState extends State<DeleteMyAccount> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _verificationCodeController = TextEditingController();
+  final TextEditingController _verificationCodeController =
+      TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
   final ApiService _apiService = ApiService();
@@ -60,7 +61,8 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
       final token = prefs.getString('jwtToken');
 
       final response = await http.post(
-        Uri.parse('https://10.0.2.2:7171/api/Kullanici/hesap-sil-dogrulama-kodu-gonder'),
+        Uri.parse(
+            'https://10.0.2.2:7171/api/Kullanici/hesap-sil-dogrulama-kodu-gonder'),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
@@ -101,31 +103,112 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text("Doğrulama Kodu"),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        backgroundColor: const Color(0xFFFDF5F7),
+        contentPadding: const EdgeInsets.all(24),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text("Email adresinize gönderilen doğrulama kodunu giriniz."),
+            const Text(
+              "Doğrulama Kodu",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Roboto',
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFE73232),
+              ),
+            ),
             const SizedBox(height: 16),
+            const Text(
+              "Email adresinize gönderilen doğrulama kodunu giriniz.",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Roboto',
+                fontSize: 14,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 24),
             TextField(
               controller: _verificationCodeController,
-              decoration: const InputDecoration(
-                labelText: "Doğrulama Kodu",
-                border: OutlineInputBorder(),
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 24,
+                letterSpacing: 8,
+                fontWeight: FontWeight.bold,
               ),
+              decoration: InputDecoration(
+                hintText: "• • • •",
+                hintStyle: const TextStyle(
+                  fontSize: 24,
+                  letterSpacing: 8,
+                  color: Colors.grey,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFE73232)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        side: const BorderSide(color: Color(0xFFE73232)),
+                      ),
+                    ),
+                    child: const Text(
+                      "İptal",
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Color(0xFFE73232),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _deleteAccount,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE73232),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: const Text(
+                      "Hesabı Sil",
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("İptal"),
-          ),
-          ElevatedButton(
-            onPressed: _deleteAccount,
-            child: const Text("Hesabı Sil"),
-          ),
-        ],
       ),
     );
   }
@@ -228,7 +311,7 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
             SizedBox(height: screenHeight * 0.03),
             _buildInputField('Okul Mail Adresiniz', '', screenWidth),
             SizedBox(height: screenHeight * 0.03),
-            _buildPasswordField('Şifre', screenWidth),
+            _buildPasswordField('Şifreniz', screenWidth),
             SizedBox(height: screenHeight * 0.04),
             ElevatedButton(
               onPressed: _isLoading ? null : _sendVerificationCode,
@@ -245,14 +328,14 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
               child: _isLoading
                   ? const CircularProgressIndicator(color: Colors.white)
                   : Text(
-                'Hesabımı Sil',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Roboto',
-                  fontWeight: FontWeight.bold,
-                  fontSize: screenWidth * 0.045,
-                ),
-              ),
+                      'Hesabımı Sil',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.045,
+                      ),
+                    ),
             ),
           ],
         ),
@@ -298,7 +381,15 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
         TextFormField(
           controller: _emailController,
           cursorColor: Colors.black,
+          keyboardType: TextInputType.number,
           decoration: InputDecoration(
+            hintText: "Okul Mail Adresiniz",
+            suffixText: "@dogus.edu.tr",
+            suffixStyle: const TextStyle(
+              color: Colors.black54,
+              fontWeight: FontWeight.w500,
+            ),
+            hintStyle: const TextStyle(color: Colors.grey),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -317,7 +408,7 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          labelText,
+          "Şifreniz",
           style: TextStyle(
             color: Colors.black,
             fontWeight: FontWeight.bold,
@@ -330,9 +421,12 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
           obscureText: _obscurePassword,
           cursorColor: Colors.black,
           decoration: InputDecoration(
+            hintText: "Şifreniz",
+            hintStyle: const TextStyle(color: Colors.grey),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                color: Colors.grey,
               ),
               onPressed: () {
                 setState(() {
