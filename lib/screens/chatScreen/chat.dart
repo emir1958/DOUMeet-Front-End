@@ -1,0 +1,525 @@
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:get/get.dart';
+import '../../services/user_service.dart';
+import '../../services/message_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+class ChatPage extends StatefulWidget {
+  const ChatPage({super.key});
+
+  @override
+  _ChatPageState createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final TextEditingController _messageController = TextEditingController();
+  bool _isMessageTyped = false;
+  final UserService _userService = UserService();
+  final MessageService _messageService = MessageService();
+  Map<String, dynamic>? _userData;
+  List<Message> _messages = [];
+  bool _isLoading = true;
+  int? _currentUserId;
+  Map<String, dynamic>? _otherUserData;
+
+  @override
+  void initState() {
+    super.initState();
+    final args = Get.arguments;
+    print('Chat Sayfası - Gelen Argümanlar: $args');
+
+    if (args != null) {
+      setState(() {
+        _userData = args;
+      });
+
+      // Önce userId'yi alalım
+      _getCurrentUserId().then((id) {
+        if (id != null) {
+          setState(() {
+            _currentUserId = id;
+            print('Chat Sayfası - Mevcut Kullanıcı ID: $_currentUserId');
+          });
+          // userId alındıktan sonra mesajları yükleyelim
+          _loadMessages();
+          // Diğer kullanıcının bilgilerini yükleyelim
+          _loadOtherUserData();
+        }
+      });
+
+      print('Chat Sayfası - Kullanıcı Verileri: $_userData');
+      print('Chat Sayfası - Alıcı ID: ${_userData?['userId']}');
+    }
+  }
+
+  Future<int?> _getCurrentUserId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getInt('userId');
+      print('SharedPreferences\'dan alınan userId: $userId');
+
+      if (userId == null) {
+        // Eğer userId null ise, kullanıcıya hata mesajı gösterelim
+        Get.snackbar(
+          'Hata',
+          'Kullanıcı bilgileri yüklenemedi. Lütfen tekrar giriş yapın.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        // Ana sayfaya yönlendirelim
+        Get.offAllNamed('/login');
+        return null;
+      }
+
+      return userId;
+    } catch (e) {
+      print('userId alınırken hata: $e');
+      Get.snackbar(
+        'Hata',
+        'Kullanıcı bilgileri yüklenirken bir hata oluştu.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+      return null;
+    }
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      setState(() {
+        _isLoading = true;
+      });
+      final messages = await _messageService.getMessages();
+      
+      // Sadece seçili kullanıcıyla olan mesajları filtrele
+      final filteredMessages = messages.where((message) {
+        final isFromMe = message.gondericiId == _currentUserId;
+        final isFromOther = message.gondericiId == _userData!['userId'];
+        final isToMe = message.aliciId == _currentUserId;
+        final isToOther = message.aliciId == _userData!['userId'];
+        
+        return (isFromMe && isToOther) || (isFromOther && isToMe);
+      }).toList();
+
+      setState(() {
+        _messages = filteredMessages;
+        _isLoading = false;
+        print('Filtrelenmiş mesajlar: $_messages');
+        print('Mevcut kullanıcı ID: $_currentUserId');
+        print('Diğer kullanıcı ID: ${_userData!['userId']}');
+      });
+    } catch (e) {
+      print('Mesajlar yüklenirken hata: $e');
+      setState(() {
+        _isLoading = false;
+      });
+      Get.snackbar(
+        'Hata',
+        'Mesajlar yüklenemedi',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  Future<void> _loadOtherUserData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+
+      if (token == null) {
+        Get.snackbar(
+          'Hata',
+          'Oturum süresi dolmuş, lütfen tekrar giriş yapın.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      final response = await http.get(
+        Uri.parse('https://10.0.2.2:7171/api/Kullanici/${_userData!['userId']}'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final userData = jsonDecode(response.body);
+        setState(() {
+          _otherUserData = {
+            'fullName': userData['adSoyad'],
+            'email': userData['email'],
+            'profileImageUrl': userData['profilImageUrl'],
+            'bolum': userData['bolum'],
+            'sinif': userData['sinif'],
+            'id': userData['kullaniciID']
+          };
+        });
+      } else {
+        throw Exception('Kullanıcı bilgileri yüklenemedi');
+      }
+    } catch (e) {
+      print('Kullanıcı bilgileri yüklenirken hata: $e');
+      Get.snackbar(
+        'Hata',
+        'Kullanıcı bilgileri yüklenemedi',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    if (_messageController.text.trim().isEmpty || _userData == null) return;
+
+    try {
+      // Önce mevcut userId'yi kontrol edelim
+      if (_currentUserId == null) {
+        final userId = await _getCurrentUserId();
+        if (userId == null) {
+          Get.snackbar(
+            'Hata',
+            'Kullanıcı bilgileri yüklenemedi. Lütfen tekrar giriş yapın.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red,
+            colorText: Colors.white,
+          );
+          Get.offAllNamed('/login');
+          return;
+        }
+        setState(() {
+          _currentUserId = userId;
+        });
+      }
+
+      final aliciId = _userData!['id'] ?? _userData!['userId'];
+      if (aliciId == null) {
+        throw Exception('Alıcı ID bulunamadı');
+      }
+
+      await _messageService.sendMessage(
+        aliciId,
+        _messageController.text.trim(),
+      );
+      _messageController.clear();
+      _onMessageChanged("");
+      _loadMessages(); // Mesajları yeniden yükle
+    } catch (e) {
+      print('Mesaj gönderilirken hata: $e');
+      Get.snackbar(
+        'Hata',
+        'Mesaj gönderilemedi: ${e.toString()}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  Future<void> _pickFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles();
+      if (result != null && result.files.isNotEmpty) {
+        final filePath = result.files.first.path;
+        // ignore: avoid_print
+        print("File selected: $filePath");
+      } else {
+        // ignore: avoid_print
+        print("File selection canceled");
+      }
+    } catch (e) {
+      // ignore: avoid_print
+      print("Error picking file: $e");
+    }
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      // ignore: avoid_print
+      print("Image selected: ${image.path}");
+    } else {
+      // ignore: avoid_print
+      print("Image selection canceled");
+    }
+  }
+
+  Future<void> _captureImageWithCamera() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? photo = await picker.pickImage(source: ImageSource.camera);
+    if (photo != null) {
+      // ignore: avoid_print
+      print("Photo captured: ${photo.path}");
+    } else {
+      // ignore: avoid_print
+      print("Photo capture canceled");
+    }
+  }
+
+  void _onMessageChanged(String value) {
+    setState(() {
+      _isMessageTyped = value.trim().isNotEmpty;
+    });
+  }
+
+  void _showOptionsMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.black,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+      ),
+      builder: (context) {
+        return Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo, color: Colors.green),
+              title: const Text("Fotoğraflar",
+                  style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                _pickImageFromGallery();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: Colors.blue),
+              title:
+                  const Text("Kamera", style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                _captureImageWithCamera();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder, color: Colors.orange),
+              title: const Text("Dosyalarım",
+                  style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                _pickFile();
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('lib/assets/image/chatScreen.jpg'),
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          Column(
+            children: [
+              AppBar(
+                backgroundColor: const Color(0xFFE73232),
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                ),
+                title: GestureDetector(
+                  onTap: () {
+                    if (_otherUserData != null) {
+                      Get.toNamed('/view_profile', arguments: _otherUserData);
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundImage: _otherUserData != null &&
+                                _otherUserData!['profileImageUrl'] != null
+                            ? NetworkImage(_otherUserData!['profileImageUrl'])
+                            : const AssetImage('lib/assets/image/ben.jpg')
+                                as ImageProvider,
+                        radius: 20,
+                        onBackgroundImageError: (exception, stackTrace) {
+                          print('Profil resmi yüklenirken hata: $exception');
+                          print('Stack trace: $stackTrace');
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _otherUserData?['fullName'] ?? 'Yükleniyor...',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            'Çevrimiçi',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(8),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final message = _messages[index];
+                          final isMe = message.gondericiId == _currentUserId;
+
+                          // Debug log ekleyelim
+                          print('Mesaj ID: ${message.mesajId}');
+                          print('Gönderici ID: ${message.gondericiId}');
+                          print('Mevcut Kullanıcı ID: $_currentUserId');
+                          print('Mesaj benim mi: $isMe');
+
+                          return Align(
+                            alignment: isMe
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                  vertical: 4, horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: isMe
+                                    ? const Color(0xFFE73232)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(20),
+                                  topRight: const Radius.circular(20),
+                                  bottomLeft: Radius.circular(isMe ? 20 : 5),
+                                  bottomRight: Radius.circular(isMe ? 5 : 20),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.1),
+                                    blurRadius: 5,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                                border: !isMe
+                                    ? Border.all(
+                                        color: Colors.grey.shade300,
+                                        width: 1,
+                                      )
+                                    : null,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    message.mesajimiz,
+                                    style: TextStyle(
+                                      color:
+                                          isMe ? Colors.white : Colors.black87,
+                                      fontSize: 16,
+                                      fontWeight: isMe
+                                          ? FontWeight.w500
+                                          : FontWeight.normal,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _formatDate(message.gonderilenTarih),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isMe
+                                          ? Colors.white70
+                                          : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.add, color: Colors.grey),
+                      onPressed: _showOptionsMenu,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.grey[200],
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                        child: TextField(
+                          controller: _messageController,
+                          onChanged: _onMessageChanged,
+                          decoration: const InputDecoration(
+                            hintText: "Mesajınızı yazın...",
+                            border: InputBorder.none,
+                            contentPadding:
+                                EdgeInsets.symmetric(horizontal: 15),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(Icons.camera_alt, color: Colors.grey),
+                      onPressed: _captureImageWithCamera,
+                    ),
+                    const SizedBox(width: 8),
+                    if (_isMessageTyped)
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE73232),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.send, color: Colors.white),
+                          onPressed: _sendMessage,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+}
