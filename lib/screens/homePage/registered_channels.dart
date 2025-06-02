@@ -370,7 +370,12 @@ class _RegisterChannelPageState extends State<RegisterChannelPage> {
                   iconColor: Colors.white,
                   onTap: () {
                     Navigator.of(context).pop();
-                    Get.toNamed('/channelChatP');
+                    Get.toNamed('/channelChatP', arguments: {
+                      'channelId': channel['kanalID'],
+                      'channelName': channel['kanalAdi'],
+                      'channelImage': channel['resimUrl'] ??
+                          'https://10.0.2.2:7171/uploads/No_image.jpg',
+                    });
                   },
                 ),
 

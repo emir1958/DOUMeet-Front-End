@@ -91,10 +91,10 @@ class _HomePageState extends State<HomePage> {
       final name = chat['adSoyad']?.toString().toLowerCase() ?? '';
       final message = chat['sonMesaj']?.toString().toLowerCase() ?? '';
       final searchText = searchController.text.toLowerCase();
-      
-      return searchText.isEmpty || 
-             name.contains(searchText) || 
-             message.contains(searchText);
+
+      return searchText.isEmpty ||
+          name.contains(searchText) ||
+          message.contains(searchText);
     }).toList();
 
     return Scaffold(
@@ -201,9 +201,12 @@ class _HomePageState extends State<HomePage> {
                           ListTile(
                             leading: CircleAvatar(
                               backgroundImage: chat['profilResmiUrl'] != null &&
-                                      chat['profilResmiUrl'].toString().isNotEmpty
+                                      chat['profilResmiUrl']
+                                          .toString()
+                                          .isNotEmpty
                                   ? NetworkImage(chat['profilResmiUrl'])
-                                  : const AssetImage("lib/assets/image/ben.jpg") as ImageProvider,
+                                  : const AssetImage("lib/assets/image/ben.jpg")
+                                      as ImageProvider,
                             ),
                             title: Text(chat['adSoyad'] ?? 'İsimsiz Kullanıcı'),
                             subtitle: Text(chat['sonMesaj'] ?? ''),

@@ -1,61 +1,171 @@
 // ignore_for_file: file_names
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart'; // Get paketini import edin
+import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class ChannelChatPage extends StatefulWidget {
   const ChannelChatPage({super.key});
 
   @override
-  // ignore: library_private_types_in_public_api
   _ChatPageState createState() => _ChatPageState();
 }
 
 class _ChatPageState extends State<ChannelChatPage> {
   final TextEditingController _messageController = TextEditingController();
   bool _isMessageTyped = false;
+  bool _isLoading = true;
 
-  // Statik mesaj verileri
-  final List<Map<String, dynamic>> messages = [
-    {
-      'userId': 1,
-      'userName': 'Ahmet Yılmaz',
-      'profileImage': 'lib/assets/image/ben.jpg',
-      'message': 'Merhaba arkadaşlar, nasılsınız?',
-      'time': '10:30',
-      'isMe': false,
-      'isLocalImage': true,
-    },
-    {
-      'userId': 2,
-      'userName': 'Ayşe Demir',
-      'profileImage': 'https://10.0.2.2:7171/uploads/No_image.jpg',
-      'message': 'İyiyim, teşekkürler! Sen nasılsın?',
-      'time': '10:32',
-      'isMe': false,
-      'isLocalImage': false,
-    },
-    {
-      'userId': 3,
-      'userName': 'Mehmet Kaya',
-      'profileImage': 'https://10.0.2.2:7171/uploads/No_image.jpg',
-      'message': 'Ben de iyiyim, bugün dersler nasıl gidiyor?',
-      'time': '10:35',
-      'isMe': false,
-      'isLocalImage': false,
-    },
-    {
-      'userId': 4,
-      'userName': 'Zeynep Şahin',
-      'profileImage': 'https://10.0.2.2:7171/uploads/No_image.jpg',
-      'message': 'Algoritma dersi biraz zorlayıcı oluyor.',
-      'time': '10:40',
-      'isMe': false,
-      'isLocalImage': false,
-    },
-  ];
+  late final String channelName;
+  late final String channelImage;
+  late final int channelId;
+  late final List<Map<String, dynamic>> messages;
+
+  @override
+  void initState() {
+    super.initState();
+    final args = Get.arguments as Map<String, dynamic>;
+    channelName = args['channelName'] ?? 'Kanal Adı';
+    channelImage =
+        args['channelImage'] ?? 'https://10.0.2.2:7171/uploads/No_image.jpg';
+    channelId = args['channelId'] ?? 0;
+    messages = [];
+    _loadChannelMessages();
+  }
+
+  Future<void> _loadChannelMessages() async {
+    try {
+      setState(() => _isLoading = true);
+
+      final prefs = await SharedPreferences.getInstance();
+      final currentUserId = prefs.getInt('userId'); // Kullanıcı ID'sini al
+
+      print('Current User ID: $currentUserId');
+      print(
+          'API URL: https://10.0.2.2:7171/api/Kanal/kanalMesajlari/$channelId');
+
+      final response = await http.get(
+        Uri.parse('https://10.0.2.2:7171/api/Kanal/kanalMesajlari/$channelId'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      );
+
+      print('Status Code: ${response.statusCode}');
+      print('Response Body: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final List<dynamic> mesajlar = jsonDecode(response.body);
+        setState(() {
+          messages.clear();
+          messages.addAll(mesajlar.map((mesaj) => {
+                'userId': mesaj['kullaniciId'],
+                'userName': mesaj['kullaniciAdi'],
+                'profileImage': mesaj['profilResmi'] ??
+                    'https://10.0.2.2:7171/uploads/No_image.jpg',
+                'message': mesaj['mesajIcerigi'],
+                'time': _formatMessageTime(mesaj['gonderilmeTarihi']),
+                'isMe': mesaj['kullaniciId'] ==
+                    currentUserId, // SharedPreferences'dan alınan ID ile karşılaştır
+                'isLocalImage': false,
+              }));
+        });
+      } else {
+        print('Error Status Code: ${response.statusCode}');
+        print('Error Response: ${response.body}');
+
+        if (response.statusCode == 404) {
+          setState(() {
+            messages.clear(); // Mesaj yoksa listeyi temizle
+          });
+        } else {
+          _showErrorDialog(
+              'Mesajlar yüklenirken bir hata oluştu\nStatus: ${response.statusCode}');
+        }
+      }
+    } catch (e, stackTrace) {
+      print('Exception: $e');
+      print('Stack Trace: $stackTrace');
+      _showErrorDialog('Mesajlar yüklenirken bir hata oluştu: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  String _formatMessageTime(String dateTimeStr) {
+    try {
+      final dateTime = DateTime.parse(dateTimeStr).toLocal();
+      return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  Future<void> _sendMessage(String message) async {
+    if (message.trim().isEmpty) return;
+
+    try {
+      print('Sending message to channel: $channelId');
+      print('User ID: ${Get.arguments['userId']}');
+
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+
+      if (token == null) {
+        _showErrorDialog("JWT token bulunamadı. Lütfen tekrar giriş yap.");
+        return;
+      }
+
+      final response = await http.post(
+        Uri.parse('https://10.0.2.2:7171/api/Kanal/mesaj-gonder'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'kanalId': channelId,
+          'icerik': message,
+        }),
+      );
+
+      print('Send Message Status Code: ${response.statusCode}');
+      print('Send Message Response: ${response.body}');
+
+      if (response.statusCode == 200) {
+        _messageController.clear();
+        _onMessageChanged("");
+        await _loadChannelMessages();
+      } else {
+        _showErrorDialog('Mesaj gönderilemedi\nStatus: ${response.statusCode}');
+      }
+    } catch (e, stackTrace) {
+      print('Send Message Exception: $e');
+      print('Send Message Stack Trace: $stackTrace');
+      _showErrorDialog('Mesaj gönderilirken bir hata oluştu: $e');
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hata'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tamam'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _pickFile() async {
     try {
@@ -151,7 +261,8 @@ class _ChatPageState extends State<ChannelChatPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
-        mainAxisAlignment: message['isMe'] ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment:
+            message['isMe'] ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!message['isMe']) ...[
@@ -164,26 +275,26 @@ class _ChatPageState extends State<ChannelChatPage> {
                 });
               },
               child: CircleAvatar(
-                radius: 20,
+                radius: 16,
                 backgroundColor: Colors.transparent,
                 child: ClipOval(
                   child: message['isLocalImage']
                       ? Image.asset(
                           message['profileImage'],
-                          width: 40,
-                          height: 40,
+                          width: 32,
+                          height: 32,
                           fit: BoxFit.cover,
                         )
                       : Image.network(
                           message['profileImage'],
-                          width: 40,
-                          height: 40,
+                          width: 32,
+                          height: 32,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Image.asset(
                               'lib/assets/image/No_image.jpg',
-                              width: 40,
-                              height: 40,
+                              width: 32,
+                              height: 32,
                               fit: BoxFit.cover,
                             );
                           },
@@ -191,64 +302,73 @@ class _ChatPageState extends State<ChannelChatPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
           ],
           Flexible(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: message['isMe'] ? const Color(0xFFE73232) : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(message['isMe'] ? 20 : 5),
-                  bottomRight: Radius.circular(message['isMe'] ? 5 : 20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 5,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-                border: !message['isMe']
-                    ? Border.all(
-                        color: Colors.grey.shade300,
-                        width: 1,
-                      )
-                    : null,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!message['isMe'])
-                    Text(
+            child: Column(
+              crossAxisAlignment: message['isMe']
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              children: [
+                if (!message['isMe'])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, bottom: 4),
+                    child: Text(
                       message['userName'],
                       style: const TextStyle(
-                        fontWeight: FontWeight.bold,
                         fontSize: 12,
                         color: Colors.grey,
                       ),
                     ),
-                  Text(
-                    message['message'],
-                    style: TextStyle(
-                      color: message['isMe'] ? Colors.white : Colors.black87,
-                      fontSize: 16,
-                      fontWeight: message['isMe'] ? FontWeight.w500 : FontWeight.normal,
-                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    message['time'],
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: message['isMe'] ? Colors.white70 : Colors.grey.shade600,
-                    ),
+                Container(
+                  margin: EdgeInsets.only(
+                    left: message['isMe'] ? 60 : 0,
+                    right: message['isMe'] ? 0 : 60,
                   ),
-                ],
-              ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: message['isMe']
+                        ? const Color(0xFFE73232)
+                        : Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(18),
+                      topRight: const Radius.circular(18),
+                      bottomLeft: Radius.circular(message['isMe'] ? 18 : 4),
+                      bottomRight: Radius.circular(message['isMe'] ? 4 : 18),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        message['message'],
+                        style: TextStyle(
+                          color:
+                              message['isMe'] ? Colors.white : Colors.black87,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        message['time'],
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: message['isMe'] ? Colors.white70 : Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -261,7 +381,6 @@ class _ChatPageState extends State<ChannelChatPage> {
     return Scaffold(
       body: Stack(
         children: [
-          // Arka plan resmi
           Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
@@ -270,13 +389,15 @@ class _ChatPageState extends State<ChannelChatPage> {
               ),
             ),
           ),
-          // İçerik
           Column(
             children: [
               GestureDetector(
                 onTap: () {
-                  // Yönlendirme işlemini Get.toNamed ile yapıyoruz
-                  Get.toNamed('/channelInfo');
+                  Get.toNamed('/channelInfo', arguments: {
+                    'channelId': channelId,
+                    'channelName': channelName,
+                    'channelImage': channelImage,
+                  });
                 },
                 child: AppBar(
                   backgroundColor: const Color(0xFFE73232),
@@ -286,20 +407,26 @@ class _ChatPageState extends State<ChannelChatPage> {
                   ),
                   title: Row(
                     children: [
-                      GestureDetector(
-                        child: const CircleAvatar(
-                          backgroundImage:
-                              AssetImage('lib/assets/image/sinek.jpg'),
-                          radius: 20,
-                        ),
+                      CircleAvatar(
+                        backgroundImage: channelImage.startsWith('http')
+                            ? NetworkImage(channelImage) as ImageProvider
+                            : AssetImage(channelImage),
+                        radius: 20,
+                        onBackgroundImageError: (_, __) {
+                          // Resim yüklenemezse varsayılan resmi göster
+                          const AssetImage('lib/assets/image/No_image.jpg');
+                        },
                       ),
                       const SizedBox(width: 10),
-                      const Text(
-                        'Yazılım Mühendisliği 4. sınıf',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                      Expanded(
+                        child: Text(
+                          channelName,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -307,13 +434,30 @@ class _ChatPageState extends State<ChannelChatPage> {
                 ),
               ),
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    return _buildMessageBubble(messages[index]);
-                  },
-                ),
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFFE73232),
+                        ),
+                      )
+                    : messages.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Henüz mesaj yok',
+                              style: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 16,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            key: ValueKey(messages.length),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount: messages.length,
+                            itemBuilder: (context, index) {
+                              return _buildMessageBubble(messages[index]);
+                            },
+                          ),
               ),
               Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -333,6 +477,8 @@ class _ChatPageState extends State<ChannelChatPage> {
                         child: TextField(
                           controller: _messageController,
                           onChanged: _onMessageChanged,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (value) => _sendMessage(value),
                           decoration: const InputDecoration(
                             hintText: "Mesajınızı yazın...",
                             border: InputBorder.none,
@@ -358,22 +504,8 @@ class _ChatPageState extends State<ChannelChatPage> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.send, color: Colors.white),
-                          onPressed: () {
-                            if (_messageController.text.trim().isNotEmpty) {
-                              setState(() {
-                                messages.add({
-                                  'userId': 5, // Kendi ID'niz
-                                  'userName': 'Ben',
-                                  'profileImage': 'https://10.0.2.2:7171/uploads/No_image.jpg',
-                                  'message': _messageController.text,
-                                  'time': '${DateTime.now().hour}:${DateTime.now().minute}',
-                                  'isMe': true,
-                                });
-                              });
-                              _messageController.clear();
-                              _onMessageChanged("");
-                            }
-                          },
+                          onPressed: () =>
+                              _sendMessage(_messageController.text),
                         ),
                       ),
                   ],

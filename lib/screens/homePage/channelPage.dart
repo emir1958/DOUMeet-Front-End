@@ -67,7 +67,7 @@ class _ChannelPageState extends State<ChannelPage> {
       final channelName = channel['kanalAdi']?.toLowerCase() ?? '';
       final matchesSearch = searchController.text.isEmpty ||
           channelName.contains(searchController.text.toLowerCase());
-      
+
       // Kanal tipine göre filtreleme
       if (selectedFilter == 'Grup') {
         return matchesSearch && channel['kanalTipi'] == 1;
