@@ -2,8 +2,11 @@ import 'dart:io';
 import 'package:dou_meet/routes/routes.dart'; // Rota dosyanızı içe aktarın
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:dou_meet/controller/notification_controller.dart';
 
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  Get.put(NotificationController());
   HttpOverrides.global = MyHttpOverrides();
   runApp(const MyApp());
 }

@@ -44,27 +44,42 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
-      final response = await http.get(
+      final headers = {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      };
+
+      final bireyselRes = await http.get(
         Uri.parse('https://10.0.2.2:7171/api/Sohbet/sohbet_listesi'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
       );
 
-      if (response.statusCode == 200) {
-        final List<dynamic> responseData = jsonDecode(response.body);
-        setState(() {
-          chats = responseData;
-          isLoading = false;
+      final kanalRes = await http.get(
+        Uri.parse(
+            'https://10.0.2.2:7171/api/Kanal/katildigim-kanallar-mesajlar'),
+        headers: headers,
+      );
+
+      if (bireyselRes.statusCode == 200 && kanalRes.statusCode == 200) {
+        final List<dynamic> bireyselData = jsonDecode(bireyselRes.body);
+        final List<dynamic> kanalData = jsonDecode(kanalRes.body);
+
+        // iki listeyi birleştir
+        final allChats = [...bireyselData, ...kanalData];
+        allChats.sort((a, b) {
+          final aDate =
+              DateTime.tryParse(a['gonderilenTarih'] ?? '') ?? DateTime(1970);
+          final bDate =
+              DateTime.tryParse(b['gonderilenTarih'] ?? '') ?? DateTime(1970);
+          return bDate.compareTo(aDate);
         });
-      } else if (response.statusCode == 404) {
+
         setState(() {
-          chats = [];
+          chats = allChats;
           isLoading = false;
         });
       } else {
-        throw Exception('Sohbet listesi yüklenemedi: ${response.statusCode}');
+        throw Exception('Sohbet veya kanal listesi alınamadı.');
       }
     } catch (e) {
       setState(() {
@@ -72,7 +87,7 @@ class _HomePageState extends State<HomePage> {
       });
       Get.snackbar(
         "Hata",
-        "Sohbet listesi yüklenirken bir hata oluştu: $e",
+        "Veriler alınırken bir hata oluştu: $e",
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red,
         colorText: Colors.white,
@@ -196,26 +211,47 @@ class _HomePageState extends State<HomePage> {
                     itemCount: filteredChats.length,
                     itemBuilder: (context, index) {
                       final chat = filteredChats[index];
+                      final isChannel = chat['tip'] == 2;
+                      final imageUrl =
+                          isChannel ? chat['resimUrl'] : chat['profilResmiUrl'];
+
                       return Column(
                         children: [
                           ListTile(
                             leading: CircleAvatar(
-                              backgroundImage: chat['profilResmiUrl'] != null &&
-                                      chat['profilResmiUrl']
-                                          .toString()
-                                          .isNotEmpty
-                                  ? NetworkImage(chat['profilResmiUrl'])
+                              backgroundImage: imageUrl != null &&
+                                      imageUrl.toString().isNotEmpty
+                                  ? NetworkImage(imageUrl)
                                   : const AssetImage("lib/assets/image/ben.jpg")
                                       as ImageProvider,
                             ),
-                            title: Text(chat['adSoyad'] ?? 'İsimsiz Kullanıcı'),
+                            title: Text(chat['adSoyad'] ?? 'Bilinmeyen'),
                             subtitle: Text(chat['sonMesaj'] ?? ''),
-                            onTap: () {
-                              Get.toNamed('/chatP', arguments: {
-                                'userId': chat['kullaniciID'],
-                                'name': chat['adSoyad'],
-                                'profileImage': chat['profilResmiUrl'],
-                              });
+                            onTap: () async {
+                              if (isChannel) {
+                                final result = await Get.toNamed(
+                                    '/channelChatP',
+                                    arguments: {
+                                      'channelId': chat['id'],
+                                      'channelName': chat['adSoyad'],
+                                      'channelImage': chat['resimUrl'],
+                                    });
+
+                                if (result == true) {
+                                  fetchChats(); // sadece mesaj gönderildiyse güncelle
+                                }
+                              } else {
+                                final result =
+                                    await Get.toNamed('/chatP', arguments: {
+                                  'userId': chat['kullaniciID'],
+                                  'name': chat['adSoyad'],
+                                  'profileImage': chat['profilResmiUrl'],
+                                });
+
+                                if (result == true) {
+                                  fetchChats();
+                                }
+                              }
                             },
                           ),
                           Divider(

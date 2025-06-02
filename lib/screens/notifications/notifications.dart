@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:dou_meet/widget/navigationbarWidget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import 'package:dou_meet/controller/notification_controller.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -24,7 +25,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> fetchNotifications() async {
-    const String apiUrl = 'https://10.0.2.2:7171/api/Bildirim/arkadas_onay_listesi';
+    const String apiUrl =
+        'https://10.0.2.2:7171/api/Bildirim/arkadas_onay_listesi';
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('jwtToken');
 
@@ -50,7 +52,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
       if (response.statusCode == 200) {
         setState(() {
-          notifications = List<Map<String, dynamic>>.from(jsonDecode(response.body));
+          notifications =
+              List<Map<String, dynamic>>.from(jsonDecode(response.body));
           isLoading = false;
         });
       } else {
@@ -104,6 +107,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
           backgroundColor: Colors.green,
           colorText: Colors.white,
         );
+        Get.find<NotificationController>().fetchNotifications();
+
         fetchNotifications(); // Bildirimleri yenilemek için tekrar çek
       } else {
         throw Exception('Arkadaşlık isteği kabul edilemedi');
@@ -150,9 +155,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
           "Başarılı",
           "Arkadaşlık isteği reddedildi.",
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green,
+          backgroundColor: Colors.red,
           colorText: Colors.white,
         );
+        Get.find<NotificationController>().fetchNotifications();
+
         fetchNotifications(); // Bildirimleri yenilemek için tekrar çek
       } else {
         throw Exception('Arkadaşlık isteği reddedilemedi');
@@ -226,7 +233,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             children: [
                               CircleAvatar(
                                 radius: screenWidth * 0.08,
-                                backgroundImage: NetworkImage(notification['profilImageUrl']),
+                                backgroundImage: NetworkImage(
+                                    notification['profilImageUrl']),
                               ),
                               SizedBox(width: screenWidth * 0.04),
                               Expanded(
@@ -255,7 +263,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                 children: [
                                   ElevatedButton(
                                     onPressed: () {
-                                      acceptFriendRequest(notification['kullaniciID']);
+                                      acceptFriendRequest(
+                                          notification['kullaniciID']);
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.green,
@@ -263,12 +272,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                     ),
-                                    child: const Text('Kabul Et', style: TextStyle(color: Colors.white)),
+                                    child: const Text('Kabul Et',
+                                        style: TextStyle(color: Colors.white)),
                                   ),
                                   SizedBox(height: screenHeight * 0.005),
                                   ElevatedButton(
                                     onPressed: () {
-                                      rejectFriendRequest(notification['kullaniciID']);
+                                      rejectFriendRequest(
+                                          notification['kullaniciID']);
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red,
@@ -276,7 +287,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                     ),
-                                    child: const Text('Reddet', style: TextStyle(color: Colors.white)),
+                                    child: const Text('Reddet',
+                                        style: TextStyle(color: Colors.white)),
                                   ),
                                 ],
                               ),

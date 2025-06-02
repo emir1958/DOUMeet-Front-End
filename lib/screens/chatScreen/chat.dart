@@ -35,19 +35,21 @@ class _ChatPageState extends State<ChatPage> {
     if (args != null) {
       setState(() {
         _userData = args;
+        _otherUserData = {
+          'id': args['userId'],
+          'fullName': args['fullName'],
+          'profileImageUrl': args['profileImageUrl'],
+        };
       });
 
       // Önce userId'yi alalım
-      _getCurrentUserId().then((id) {
+      _getCurrentUserId().then((id) async {
         if (id != null) {
           setState(() {
             _currentUserId = id;
-            print('Chat Sayfası - Mevcut Kullanıcı ID: $_currentUserId');
           });
-          // userId alındıktan sonra mesajları yükleyelim
-          _loadMessages();
-          // Diğer kullanıcının bilgilerini yükleyelim
-          _loadOtherUserData();
+          await _loadOtherUserData();
+          await _loadMessages();
         }
       });
 
@@ -96,14 +98,14 @@ class _ChatPageState extends State<ChatPage> {
         _isLoading = true;
       });
       final messages = await _messageService.getMessages();
-      
+
       // Sadece seçili kullanıcıyla olan mesajları filtrele
       final filteredMessages = messages.where((message) {
         final isFromMe = message.gondericiId == _currentUserId;
         final isFromOther = message.gondericiId == _userData!['userId'];
         final isToMe = message.aliciId == _currentUserId;
         final isToOther = message.aliciId == _userData!['userId'];
-        
+
         return (isFromMe && isToOther) || (isFromOther && isToMe);
       }).toList();
 
@@ -146,7 +148,8 @@ class _ChatPageState extends State<ChatPage> {
       }
 
       final response = await http.get(
-        Uri.parse('https://10.0.2.2:7171/api/Kullanici/${_userData!['userId']}'),
+        Uri.parse(
+            'https://10.0.2.2:7171/api/Kullanici/${_userData!['userId']}'),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
@@ -353,10 +356,6 @@ class _ChatPageState extends State<ChatPage> {
                             : const AssetImage('lib/assets/image/ben.jpg')
                                 as ImageProvider,
                         radius: 20,
-                        onBackgroundImageError: (exception, stackTrace) {
-                          print('Profil resmi yüklenirken hata: $exception');
-                          print('Stack trace: $stackTrace');
-                        },
                       ),
                       const SizedBox(width: 10),
                       Column(
