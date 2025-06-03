@@ -81,24 +81,9 @@ class _SettingPageState extends State<SettingPage> {
         ),
         body: Column(
           children: [
+            _buildProfileHeader(screenWidth),
             Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.all(screenWidth * 0.05),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildProfileHeader(screenWidth),
-                      Divider(
-                        height: screenHeight * 0.05,
-                        thickness: 1.75,
-                        color: const Color(0xFFE73232),
-                      ),
-                      _buildSettingList(context, screenWidth),
-                    ],
-                  ),
-                ),
-              ),
+              child: _buildSettingList(context, screenWidth),
             ),
           ],
         ),
@@ -120,121 +105,167 @@ class _SettingPageState extends State<SettingPage> {
       return Center(child: CircularProgressIndicator());
     }
 
-    // Varsayılan bir placeholder resmi kullanın
     String profileImageUrl =
         userProfile!['profileImageUrl'] ?? 'https://via.placeholder.com/150';
     String name = userProfile!['fullName'] ?? 'İsim bulunamadı';
     String email = userProfile!['email'] ?? 'Email bulunamadı';
 
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () {
-            _showProfilePopup(
-                context); // Fotoğraf büyütme fonksiyonu çağrılıyor
-          },
-          child: Container(
-            width: screenWidth * 0.15,
-            height: screenWidth * 0.15,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              image: DecorationImage(
-                image: NetworkImage(profileImageUrl),
-                fit: BoxFit.cover,
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 6,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Profil fotoğrafı solda
+          GestureDetector(
+            onTap: () => _showProfilePopup(context),
+            child: Container(
+              padding: EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Color(0xFFE73232), Color(0xFFB22222)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.red.withOpacity(0.12),
+                    blurRadius: 7,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
-              border: Border.all(
-                color: const Color(0xFFE73232),
-                width: 3,
+              child: CircleAvatar(
+                radius: screenWidth * 0.11,
+                backgroundImage: NetworkImage(profileImageUrl),
+                backgroundColor: Colors.grey[200],
               ),
             ),
           ),
-        ),
-        SizedBox(width: screenWidth * 0.03),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: TextStyle(
-                color: Colors.black,
-                fontFamily: 'Roboto',
-                fontWeight: FontWeight.bold,
-                fontSize: screenWidth * 0.05,
-              ),
+          SizedBox(width: 16),
+          // İsim ve mail sağda
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontFamily: 'Roboto',
+                    fontWeight: FontWeight.bold,
+                    fontSize: screenWidth * 0.065,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  email,
+                  style: TextStyle(
+                    fontSize: screenWidth * 0.038,
+                    color: Colors.grey[600],
+                    fontFamily: 'Roboto',
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
-            Text(
-              email,
-              style: TextStyle(
-                fontSize: screenWidth * 0.04,
-                color: Colors.grey,
-                fontFamily: 'Roboto',
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildSettingList(BuildContext context, double screenWidth) {
     final List<Map<String, dynamic>> settings = [
       {'icon': "edit.png", 'label': 'Profili Düzenle', 'route': '/editProfile'},
-      {
-        'icon': "password.png",
-        'label': 'Şifre Değiştir',
-        'route': '/changePassword'
-      },
-      {
-        'icon': "block.png",
-        'label': 'Engellenen Kullanıcılar',
-        'route': '/blockedUsers'
-      },
+      {'icon': "password.png", 'label': 'Şifre Değiştir', 'route': '/changePassword'},
+      {'icon': "block.png", 'label': 'Engellenen Kullanıcılar', 'route': '/blockedUsers'},
       {'icon': "delete.png", 'label': 'Hesabı Sil', 'route': '/deleteAccount'},
-      {
-        'icon': "security.png",
-        'label': 'Gizlilik Politikası',
-        'route': '/privacyPolicy'
-      },
-      {
-        'icon': "conditions.png",
-        'label': 'Şartlar ve Koşullar',
-        'route': '/conditions'
-      },
+      {'icon': "security.png", 'label': 'Gizlilik Politikası', 'route': '/privacyPolicy'},
+      {'icon': "conditions.png", 'label': 'Şartlar ve Koşullar', 'route': '/conditions'},
       {'icon': "log_out.png", 'label': 'Oturumu Kapat', 'logout': true},
     ];
 
-    return Column(
-      children: settings.map((setting) {
-        return ListTile(
-          leading: Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("lib/assets/image/${setting['icon']}"),
-                fit: BoxFit.cover,
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        borderRadius: BorderRadius.circular(0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Column(
+        children: List.generate(settings.length * 2 - 1, (i) {
+          if (i.isOdd) {
+            return Divider(
+              color: Colors.grey[300],
+              thickness: 1,
+              height: 0,
+              indent: 0,
+              endIndent: 0,
+            );
+          }
+          final index = i ~/ 2;
+          final setting = settings[index];
+          return Expanded(
+            child: InkWell(
+              onTap: () {
+                if (setting['logout'] == true) {
+                  _showConfirmationDialog(context);
+                } else {
+                  Get.toNamed(setting['route']);
+                }
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    margin: EdgeInsets.only(right: 8, left: 8),
+                    decoration: BoxDecoration(
+                      image: DecorationImage(
+                        image: AssetImage("lib/assets/image/${setting['icon']}"),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      setting['label'],
+                      style: TextStyle(
+                        fontSize: screenWidth * 0.042,
+                        color: Colors.black,
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: Colors.grey[600], size: 22),
+                  SizedBox(width: 8),
+                ],
               ),
             ),
-          ),
-          title: Text(
-            setting['label'],
-            style: TextStyle(
-              fontSize: screenWidth * 0.05,
-              color: Colors.black,
-              fontFamily: 'Roboto',
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onTap: () {
-            if (setting['logout'] == true) {
-              _showConfirmationDialog(context);
-            } else {
-              Get.toNamed(setting['route']);
-            }
-          },
-        );
-      }).toList(),
+          );
+        }),
+      ),
     );
   }
 

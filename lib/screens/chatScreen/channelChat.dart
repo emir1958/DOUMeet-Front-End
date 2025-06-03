@@ -24,6 +24,7 @@ class _ChatPageState extends State<ChannelChatPage> {
   late final String channelImage;
   late final int channelId;
   late final List<Map<String, dynamic>> messages;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -94,27 +95,31 @@ class _ChatPageState extends State<ChannelChatPage> {
       _showErrorDialog('Mesajlar yüklenirken bir hata oluştu: $e');
     } finally {
       setState(() => _isLoading = false);
+      _scrollToBottom();
     }
   }
 
-  String _formatMessageTime(String dateTimeStr) {
-    try {
-      final dateTime = DateTime.parse(dateTimeStr).toLocal();
-      return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
-    } catch (e) {
-      return '';
+  String _formatMessageTime(dynamic dateTimeInput) {
+    DateTime dateTime;
+    if (dateTimeInput is String) {
+      dateTime = DateTime.parse(dateTimeInput).toLocal();
+    } else if (dateTimeInput is DateTime) {
+      dateTime = dateTimeInput.toLocal();
+    } else {
+      dateTime = DateTime.now();
     }
+    return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _sendMessage(String message) async {
     if (message.trim().isEmpty) return;
 
     try {
-      print('Sending message to channel: $channelId');
-      print('User ID: ${Get.arguments['userId']}');
-
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('jwtToken');
+      final currentUserId = prefs.getInt('userId');
+      final currentUserName = prefs.getString('fullName') ?? "Siz";
+      final currentUserProfile = prefs.getString('profileImageUrl') ?? 'https://10.0.2.2:7171/uploads/No_image.jpg';
 
       if (token == null) {
         _showErrorDialog("JWT token bulunamadı. Lütfen tekrar giriş yap.");
@@ -134,19 +139,35 @@ class _ChatPageState extends State<ChannelChatPage> {
         }),
       );
 
-      print('Send Message Status Code: ${response.statusCode}');
-      print('Send Message Response: ${response.body}');
-
       if (response.statusCode == 200) {
+        final responseData = jsonDecode(response.body);
+        final String gonderilmeTarihi = responseData['gonderilmeTarihi'] ?? DateTime.now().toIso8601String();
+
+        // Önce mesajı local olarak ekle
+        setState(() {
+          messages.add({
+            'userId': currentUserId,
+            'userName': currentUserName,
+            'profileImage': currentUserProfile,
+            'message': message,
+            'time': _formatMessageTime(gonderilmeTarihi),
+            'isMe': true,
+            'isLocalImage': false,
+          });
+        });
+
+        // Sonra input'u temizle
         _messageController.clear();
         _onMessageChanged("");
-        await _loadChannelMessages();
+
+        // En son scroll yap
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _scrollToBottom();
+        });
       } else {
         _showErrorDialog('Mesaj gönderilemedi\nStatus: ${response.statusCode}');
       }
     } catch (e, stackTrace) {
-      print('Send Message Exception: $e');
-      print('Send Message Stack Trace: $stackTrace');
       _showErrorDialog('Mesaj gönderilirken bir hata oluştu: $e');
     }
   }
@@ -376,6 +397,14 @@ class _ChatPageState extends State<ChannelChatPage> {
     );
   }
 
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -403,7 +432,9 @@ class _ChatPageState extends State<ChannelChatPage> {
                   backgroundColor: const Color(0xFFE73232),
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      Navigator.pop(context, true);
+                    },
                   ),
                   title: Row(
                     children: [
@@ -451,6 +482,7 @@ class _ChatPageState extends State<ChannelChatPage> {
                             ),
                           )
                         : ListView.builder(
+                            controller: _scrollController,
                             key: ValueKey(messages.length),
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             itemCount: messages.length,

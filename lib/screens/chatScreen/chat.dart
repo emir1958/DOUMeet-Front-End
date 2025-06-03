@@ -25,6 +25,7 @@ class _ChatPageState extends State<ChatPage> {
   bool _isLoading = true;
   int? _currentUserId;
   Map<String, dynamic>? _otherUserData;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -97,25 +98,55 @@ class _ChatPageState extends State<ChatPage> {
       setState(() {
         _isLoading = true;
       });
-      final messages = await _messageService.getMessages();
 
-      // Sadece seçili kullanıcıyla olan mesajları filtrele
-      final filteredMessages = messages.where((message) {
-        final isFromMe = message.gondericiId == _currentUserId;
-        final isFromOther = message.gondericiId == _userData!['userId'];
-        final isToMe = message.aliciId == _currentUserId;
-        final isToOther = message.aliciId == _userData!['userId'];
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
 
-        return (isFromMe && isToOther) || (isFromOther && isToMe);
-      }).toList();
+      if (token == null) {
+        Get.snackbar(
+          'Hata',
+          'Oturum süresi dolmuş, lütfen tekrar giriş yapın.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
 
-      setState(() {
-        _messages = filteredMessages;
-        _isLoading = false;
-        print('Filtrelenmiş mesajlar: $_messages');
-        print('Mevcut kullanıcı ID: $_currentUserId');
-        print('Diğer kullanıcı ID: ${_userData!['userId']}');
-      });
+      final response = await http.get(
+        Uri.parse('https://10.0.2.2:7171/api/Sohbet/mesaj_listesi'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> mesajlar = jsonDecode(response.body);
+        
+        // Sadece seçili kullanıcıyla olan mesajları filtrele
+        final filteredMessages = mesajlar.where((mesaj) {
+          final isFromMe = mesaj['gondericiID'] == _currentUserId;
+          final isFromOther = mesaj['gondericiID'] == _userData!['userId'];
+          final isToMe = mesaj['aliciID'] == _currentUserId;
+          final isToOther = mesaj['aliciID'] == _userData!['userId'];
+
+          return (isFromMe && isToOther) || (isFromOther && isToMe);
+        }).map((mesaj) => Message(
+          mesajId: mesaj['mesajID'],
+          gondericiId: mesaj['gondericiID'],
+          aliciId: mesaj['aliciID'],
+          mesajimiz: mesaj['mesajimiz'],
+          gonderilenTarih: DateTime.parse(mesaj['gonderilenTarih']),
+        )).toList();
+
+        setState(() {
+          _messages = filteredMessages;
+          _isLoading = false;
+        });
+      } else {
+        throw Exception('Mesajlar yüklenemedi: ${response.statusCode}');
+      }
     } catch (e) {
       print('Mesajlar yüklenirken hata: $e');
       setState(() {
@@ -128,6 +159,14 @@ class _ChatPageState extends State<ChatPage> {
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+      // Mesajlar yüklendikten sonra son mesaja scroll yap
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToBottom();
+      });
     }
   }
 
@@ -187,7 +226,6 @@ class _ChatPageState extends State<ChatPage> {
     if (_messageController.text.trim().isEmpty || _userData == null) return;
 
     try {
-      // Önce mevcut userId'yi kontrol edelim
       if (_currentUserId == null) {
         final userId = await _getCurrentUserId();
         if (userId == null) {
@@ -206,18 +244,59 @@ class _ChatPageState extends State<ChatPage> {
         });
       }
 
-      final aliciId = _userData!['id'] ?? _userData!['userId'];
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+      final currentUserName = prefs.getString('fullName') ?? "Siz";
+      final currentUserProfile = prefs.getString('profileImageUrl') ?? 'https://10.0.2.2:7171/uploads/No_image.jpg';
+
+      if (token == null) {
+        Get.snackbar(
+          'Hata',
+          'Oturum süresi dolmuş, lütfen tekrar giriş yapın.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      final aliciId = _userData!['userId'];
       if (aliciId == null) {
         throw Exception('Alıcı ID bulunamadı');
       }
 
-      await _messageService.sendMessage(
-        aliciId,
-        _messageController.text.trim(),
+      final response = await http.post(
+        Uri.parse('https://10.0.2.2:7171/api/Sohbet/mesaj_gonder'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'aliciID': aliciId,
+          'mesajimiz': _messageController.text.trim(),
+        }),
       );
-      _messageController.clear();
-      _onMessageChanged("");
-      _loadMessages(); // Mesajları yeniden yükle
+
+      if (response.statusCode == 201) {
+        final responseData = jsonDecode(response.body);
+        final String gonderilmeTarihi = responseData['gonderilenTarih'] ?? DateTime.now().toIso8601String();
+
+        setState(() {
+          _messages.add(Message(
+            mesajId: responseData['mesajID'] ?? 0,
+            gondericiId: _currentUserId!,
+            aliciId: aliciId,
+            mesajimiz: _messageController.text.trim(),
+            gonderilenTarih: DateTime.parse(gonderilmeTarihi),
+          ));
+        });
+
+        _messageController.clear();
+        _onMessageChanged("");
+      } else {
+        throw Exception('Mesaj gönderilemedi: ${response.statusCode}');
+      }
     } catch (e) {
       print('Mesaj gönderilirken hata: $e');
       Get.snackbar(
@@ -320,6 +399,14 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -339,7 +426,9 @@ class _ChatPageState extends State<ChatPage> {
                 backgroundColor: const Color(0xFFE73232),
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back, color: Colors.white),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pop(context, true);
+                  },
                 ),
                 title: GestureDetector(
                   onTap: () {
@@ -386,6 +475,7 @@ class _ChatPageState extends State<ChatPage> {
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : ListView.builder(
+                        controller: _scrollController,
                         padding: const EdgeInsets.all(8),
                         itemCount: _messages.length,
                         itemBuilder: (context, index) {
@@ -519,6 +609,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   String _formatDate(DateTime date) {
-    return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    final localDate = date.toLocal();
+    return '${localDate.hour.toString().padLeft(2, '0')}:${localDate.minute.toString().padLeft(2, '0')}';
   }
 }

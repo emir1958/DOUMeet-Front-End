@@ -21,11 +21,20 @@ class _HomePageState extends State<HomePage> {
   bool isLoading = true;
 
   int selectedIndex = 0; // Hangi sekmenin aktif olduğunu takip ediyoruz
+  int? currentUserId;
 
   @override
   void initState() {
     super.initState();
+    _loadCurrentUserId();
     fetchChats();
+  }
+
+  Future<void> _loadCurrentUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      currentUserId = prefs.getInt('userId');
+    });
   }
 
   Future<void> fetchChats() async {
@@ -211,53 +220,108 @@ class _HomePageState extends State<HomePage> {
                     itemCount: filteredChats.length,
                     itemBuilder: (context, index) {
                       final chat = filteredChats[index];
-                      final isChannel = chat['tip'] == 2;
-                      final imageUrl =
-                          isChannel ? chat['resimUrl'] : chat['profilResmiUrl'];
+                      final isChannel = chat['Tip'] == 2 || chat['tip'] == 2;
+                      final imageUrl = isChannel
+                          ? chat['ResimUrl'] ?? chat['resimUrl']
+                          : chat['ProfilResmiUrl'] ?? chat['profilResmiUrl'];
+                      final name = chat['AdSoyad'] ?? chat['adSoyad'] ?? '';
+                      final lastMessage = chat['SonMesaj'] ?? chat['sonMesaj'] ?? '';
+                      final senderName = chat['GonderenAdSoyad'] ?? chat['gonderenAdSoyad'];
+                      final dateStr = chat['GonderilenTarih'] ?? chat['gonderilenTarih'];
+                      final date = dateStr != null
+                          ? DateTime.tryParse(dateStr.toString()) ?? DateTime.now()
+                          : DateTime.now();
+
+                      String hourMinute = "${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}";
+
+                      final senderIdRaw = chat['GonderenId'] ?? chat['gonderenId'];
+                      final senderId = senderIdRaw is int
+                          ? senderIdRaw
+                          : int.tryParse(senderIdRaw?.toString() ?? '');
+                      final myId = currentUserId;
+
+                      String subtitle;
+                      if (isChannel) {
+                        if (senderName == null || senderName.isEmpty) {
+                          subtitle = lastMessage;
+                        } else if (senderId != null && myId != null && senderId == myId) {
+                          subtitle = "Siz: $lastMessage";
+                        } else {
+                          subtitle = "$senderName: $lastMessage";
+                        }
+                      } else {
+                        subtitle = lastMessage;
+                      }
 
                       return Column(
                         children: [
-                          ListTile(
-                            leading: CircleAvatar(
-                              backgroundImage: imageUrl != null &&
-                                      imageUrl.toString().isNotEmpty
-                                  ? NetworkImage(imageUrl)
-                                  : const AssetImage("lib/assets/image/ben.jpg")
-                                      as ImageProvider,
+                          Container(
+                            margin: EdgeInsets.symmetric(vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.07),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            title: Text(chat['adSoyad'] ?? 'Bilinmeyen'),
-                            subtitle: Text(chat['sonMesaj'] ?? ''),
-                            onTap: () async {
-                              if (isChannel) {
-                                final result = await Get.toNamed(
-                                    '/channelChatP',
-                                    arguments: {
-                                      'channelId': chat['id'],
-                                      'channelName': chat['adSoyad'],
-                                      'channelImage': chat['resimUrl'],
-                                    });
-
-                                if (result == true) {
-                                  fetchChats(); // sadece mesaj gönderildiyse güncelle
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundImage: (imageUrl != null && imageUrl.toString().isNotEmpty)
+                                    ? NetworkImage(imageUrl)
+                                    : const AssetImage("lib/assets/image/ben.jpg") as ImageProvider,
+                                radius: 26,
+                              ),
+                              title: Text(
+                                name,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: screenWidth * 0.045,
+                                ),
+                              ),
+                              subtitle: Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: screenWidth * 0.037,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                              trailing: Text(
+                                hourMinute,
+                                style: TextStyle(
+                                  fontSize: screenWidth * 0.032,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                              onTap: () async {
+                                if (isChannel) {
+                                  final result = await Get.toNamed(
+                                      '/channelChatP',
+                                      arguments: {
+                                        'channelId': chat['ID'] ?? chat['id'],
+                                        'channelName': name,
+                                        'channelImage': imageUrl,
+                                      });
+                                  if (result == true) fetchChats();
+                                } else {
+                                  final result = await Get.toNamed('/chatP', arguments: {
+                                    'userId': chat['KullaniciID'] ?? chat['kullaniciID'],
+                                    'name': name,
+                                    'profileImage': imageUrl,
+                                  });
+                                  if (result == true) fetchChats();
                                 }
-                              } else {
-                                final result =
-                                    await Get.toNamed('/chatP', arguments: {
-                                  'userId': chat['kullaniciID'],
-                                  'name': chat['adSoyad'],
-                                  'profileImage': chat['profilResmiUrl'],
-                                });
-
-                                if (result == true) {
-                                  fetchChats();
-                                }
-                              }
-                            },
+                              },
+                            ),
                           ),
                           Divider(
                             thickness: 1,
-                            indent: 16,
-                            endIndent: 16,
+                            height: 0,
                             color: Colors.grey[300],
                           ),
                         ],
