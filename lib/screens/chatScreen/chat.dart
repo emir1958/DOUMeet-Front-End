@@ -123,22 +123,34 @@ class _ChatPageState extends State<ChatPage> {
 
       if (response.statusCode == 200) {
         final List<dynamic> mesajlar = jsonDecode(response.body);
-        
-        // Sadece seçili kullanıcıyla olan mesajları filtrele
+
         final filteredMessages = mesajlar.where((mesaj) {
           final isFromMe = mesaj['gondericiID'] == _currentUserId;
           final isFromOther = mesaj['gondericiID'] == _userData!['userId'];
           final isToMe = mesaj['aliciID'] == _currentUserId;
           final isToOther = mesaj['aliciID'] == _userData!['userId'];
 
+          if ((mesaj['gondericiID'] == _currentUserId &&
+                  mesaj['gondericiSildiMi'] == true) ||
+              (mesaj['aliciID'] == _currentUserId &&
+                  mesaj['aliciSildiMi'] == true)) {
+            return false;
+          }
+
           return (isFromMe && isToOther) || (isFromOther && isToMe);
-        }).map((mesaj) => Message(
-          mesajId: mesaj['mesajID'],
-          gondericiId: mesaj['gondericiID'],
-          aliciId: mesaj['aliciID'],
-          mesajimiz: mesaj['mesajimiz'],
-          gonderilenTarih: DateTime.parse(mesaj['gonderilenTarih']),
-        )).toList();
+        }).map((mesaj) {
+          if (mesaj['herkestenSilindiMi'] == true) {
+            mesaj['mesajimiz'] = "Bu mesaj silindi.";
+          }
+
+          return Message(
+            mesajId: mesaj['mesajID'],
+            gondericiId: mesaj['gondericiID'],
+            aliciId: mesaj['aliciID'],
+            mesajimiz: mesaj['mesajimiz'],
+            gonderilenTarih: DateTime.parse(mesaj['gonderilenTarih']),
+          );
+        }).toList();
 
         setState(() {
           _messages = filteredMessages;
@@ -247,7 +259,8 @@ class _ChatPageState extends State<ChatPage> {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('jwtToken');
       final currentUserName = prefs.getString('fullName') ?? "Siz";
-      final currentUserProfile = prefs.getString('profileImageUrl') ?? 'https://10.0.2.2:7171/uploads/No_image.jpg';
+      final currentUserProfile = prefs.getString('profileImageUrl') ??
+          'https://10.0.2.2:7171/uploads/No_image.jpg';
 
       if (token == null) {
         Get.snackbar(
@@ -280,7 +293,8 @@ class _ChatPageState extends State<ChatPage> {
 
       if (response.statusCode == 201) {
         final responseData = jsonDecode(response.body);
-        final String gonderilmeTarihi = responseData['gonderilenTarih'] ?? DateTime.now().toIso8601String();
+        final String gonderilmeTarihi =
+            responseData['gonderilenTarih'] ?? DateTime.now().toIso8601String();
 
         setState(() {
           _messages.add(Message(
@@ -347,6 +361,51 @@ class _ChatPageState extends State<ChatPage> {
     } else {
       // ignore: avoid_print
       print("Photo capture canceled");
+    }
+  }
+
+  Future<void> _deleteForMe(int mesajId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwtToken');
+
+    final response = await http.put(
+      Uri.parse('https://10.0.2.2:7171/api/Sohbet/benden_sil/$mesajId'),
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 204) {
+      setState(() {
+        _messages.removeWhere((m) => m.mesajId == mesajId);
+      });
+    }
+  }
+
+  Future<void> _deleteForEveryone(int mesajId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwtToken');
+
+    final response = await http.put(
+      Uri.parse('https://10.0.2.2:7171/api/Sohbet/herkesten_sil/$mesajId'),
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 204) {
+      setState(() {
+        final index = _messages.indexWhere((m) => m.mesajId == mesajId);
+        if (index != -1) {
+          _messages[index] = Message(
+            mesajId: _messages[index].mesajId,
+            gondericiId: _messages[index].gondericiId,
+            aliciId: _messages[index].aliciId,
+            mesajimiz: "Bu mesaj silindi.",
+            gonderilenTarih: _messages[index].gonderilenTarih,
+          );
+        }
+      });
     }
   }
 
@@ -488,64 +547,79 @@ class _ChatPageState extends State<ChatPage> {
                           print('Mevcut Kullanıcı ID: $_currentUserId');
                           print('Mesaj benim mi: $isMe');
 
-                          return Align(
-                            alignment: isMe
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(
-                                  vertical: 4, horizontal: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isMe
-                                    ? const Color(0xFFE73232)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(20),
-                                  topRight: const Radius.circular(20),
-                                  bottomLeft: Radius.circular(isMe ? 20 : 5),
-                                  bottomRight: Radius.circular(isMe ? 5 : 20),
+                          return GestureDetector(
+                            onLongPress: () {
+                              if (isMe) {
+                                showModalBottomSheet(
+                                  context: context,
+                                  builder: (ctx) => Wrap(
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.delete),
+                                        title: const Text('Benden Sil'),
+                                        onTap: () {
+                                          Navigator.of(ctx).pop();
+                                          _deleteForMe(message.mesajId);
+                                        },
+                                      ),
+                                      ListTile(
+                                        leading:
+                                            const Icon(Icons.delete_forever),
+                                        title: const Text('Herkesten Sil'),
+                                        onTap: () {
+                                          Navigator.of(ctx).pop();
+                                          _deleteForEveryone(message.mesajId);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                            },
+                            child: Align(
+                              alignment: isMe
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                    vertical: 4, horizontal: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isMe
+                                      ? const Color(0xFFE73232)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: const Radius.circular(20),
+                                    topRight: const Radius.circular(20),
+                                    bottomLeft: Radius.circular(isMe ? 20 : 5),
+                                    bottomRight: Radius.circular(isMe ? 5 : 20),
+                                  ),
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 5,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                                border: !isMe
-                                    ? Border.all(
-                                        color: Colors.grey.shade300,
-                                        width: 1,
-                                      )
-                                    : null,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    message.mesajimiz,
-                                    style: TextStyle(
-                                      color:
-                                          isMe ? Colors.white : Colors.black87,
-                                      fontSize: 16,
-                                      fontWeight: isMe
-                                          ? FontWeight.w500
-                                          : FontWeight.normal,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      message.mesajimiz,
+                                      style: TextStyle(
+                                        color: isMe
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontSize: 16,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _formatDate(message.gonderilenTarih),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isMe
-                                          ? Colors.white70
-                                          : Colors.grey.shade600,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _formatDate(message.gonderilenTarih),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isMe
+                                            ? Colors.white70
+                                            : Colors.grey.shade600,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           );

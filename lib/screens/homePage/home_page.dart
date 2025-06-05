@@ -73,8 +73,8 @@ class _HomePageState extends State<HomePage> {
         final List<dynamic> bireyselData = jsonDecode(bireyselRes.body);
         final List<dynamic> kanalData = jsonDecode(kanalRes.body);
 
-        // iki listeyi birleştir
         final allChats = [...bireyselData, ...kanalData];
+
         allChats.sort((a, b) {
           final aDate =
               DateTime.tryParse(a['gonderilenTarih'] ?? '') ?? DateTime(1970);
@@ -225,16 +225,22 @@ class _HomePageState extends State<HomePage> {
                           ? chat['ResimUrl'] ?? chat['resimUrl']
                           : chat['ProfilResmiUrl'] ?? chat['profilResmiUrl'];
                       final name = chat['AdSoyad'] ?? chat['adSoyad'] ?? '';
-                      final lastMessage = chat['SonMesaj'] ?? chat['sonMesaj'] ?? '';
-                      final senderName = chat['GonderenAdSoyad'] ?? chat['gonderenAdSoyad'];
-                      final dateStr = chat['GonderilenTarih'] ?? chat['gonderilenTarih'];
+                      final lastMessage =
+                          chat['SonMesaj'] ?? chat['sonMesaj'] ?? '';
+                      final senderName =
+                          chat['GonderenAdSoyad'] ?? chat['gonderenAdSoyad'];
+                      final dateStr =
+                          chat['GonderilenTarih'] ?? chat['gonderilenTarih'];
                       final date = dateStr != null
-                          ? DateTime.tryParse(dateStr.toString()) ?? DateTime.now()
+                          ? DateTime.tryParse(dateStr.toString()) ??
+                              DateTime.now()
                           : DateTime.now();
 
-                      String hourMinute = "${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}";
+                      String hourMinute =
+                          "${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}";
 
-                      final senderIdRaw = chat['GonderenId'] ?? chat['gonderenId'];
+                      final senderIdRaw =
+                          chat['GonderenId'] ?? chat['gonderenId'];
                       final senderId = senderIdRaw is int
                           ? senderIdRaw
                           : int.tryParse(senderIdRaw?.toString() ?? '');
@@ -244,7 +250,9 @@ class _HomePageState extends State<HomePage> {
                       if (isChannel) {
                         if (senderName == null || senderName.isEmpty) {
                           subtitle = lastMessage;
-                        } else if (senderId != null && myId != null && senderId == myId) {
+                        } else if (senderId != null &&
+                            myId != null &&
+                            senderId == myId) {
                           subtitle = "Siz: $lastMessage";
                         } else {
                           subtitle = "$senderName: $lastMessage";
@@ -270,9 +278,12 @@ class _HomePageState extends State<HomePage> {
                             ),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundImage: (imageUrl != null && imageUrl.toString().isNotEmpty)
+                                backgroundImage: (imageUrl != null &&
+                                        imageUrl.toString().isNotEmpty)
                                     ? NetworkImage(imageUrl)
-                                    : const AssetImage("lib/assets/image/ben.jpg") as ImageProvider,
+                                    : const AssetImage(
+                                            "lib/assets/image/ben.jpg")
+                                        as ImageProvider,
                                 radius: 26,
                               ),
                               title: Text(
@@ -309,8 +320,10 @@ class _HomePageState extends State<HomePage> {
                                       });
                                   if (result == true) fetchChats();
                                 } else {
-                                  final result = await Get.toNamed('/chatP', arguments: {
-                                    'userId': chat['KullaniciID'] ?? chat['kullaniciID'],
+                                  final result =
+                                      await Get.toNamed('/chatP', arguments: {
+                                    'userId': chat['KullaniciID'] ??
+                                        chat['kullaniciID'],
                                     'name': name,
                                     'profileImage': imageUrl,
                                   });
