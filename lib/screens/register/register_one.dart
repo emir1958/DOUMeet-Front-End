@@ -25,16 +25,16 @@ class RegisterOneState extends State<RegisterOne> {
   final TextEditingController _fullNameController = TextEditingController();
   String? _selectedDepartment;
   final List<String> _departmentOptions = [
-    'Bilgisayar Mühendisliği (İngilizce)',
+    'Bilgisayar Mühendisliği',
     'Elektrik-Elektronik Mühendisliği',
-    'Endüstri Mühendisliği (Türkçe - İngilizce)',
+    'Endüstri Mühendisliği',
     'İnşaat Mühendisliği',
-    'Makine Mühendisliği (Türkçe - İngilizce)',
+    'Makine Mühendisliği ',
     'Yazılım Mühendisliği',
     'Dijital Oyun Tasarımı',
     'Endüstriyel Tasarım',
     'Gastronomi ve Mutfak Sanatları',
-    'Grafik (Türkçe - İngilizce)',
+    'Grafik',
     'Görsel İletişim Tasarımı',
     'İç Mimarlık',
     'Mimarlık',
@@ -43,17 +43,16 @@ class RegisterOneState extends State<RegisterOne> {
     'İletişim Bilimleri',
     'İngiliz Dili ve Edebiyatı',
     'İngilizce Mütercim ve Tercümanlık',
-    'Psikoloji (Türkçe - İngilizce)',
+    'Psikoloji',
     'Sosyoloji',
     'Türk Dili ve Edebiyatı',
     'İşletme',
-    'İktisat (Türkçe - İngilizce)',
+    'İktisat',
     'Siyaset Bilimi ve Kamu Yönetimi',
-    'Uluslararası İlişkiler (Türkçe - İngilizce)',
+    'Uluslararası İlişkiler',
     'Yönetim Bilişim Sistemleri',
     'Hukuk',
   ];
-
   final List<String> _classOptions = [
     'Hazırlık',
     '1. Sınıf',
@@ -62,7 +61,8 @@ class RegisterOneState extends State<RegisterOne> {
     '4. Sınıf',
   ];
 
-  final TextEditingController _departmentSearchController = TextEditingController();
+  final TextEditingController _departmentSearchController =
+      TextEditingController();
   List<String> _filteredDepartmentOptions = [];
 
   @override
@@ -254,7 +254,8 @@ class RegisterOneState extends State<RegisterOne> {
                         child: ListView.builder(
                           itemCount: _filteredDepartmentOptions.length,
                           itemBuilder: (context, index) {
-                            final department = _filteredDepartmentOptions[index];
+                            final department =
+                                _filteredDepartmentOptions[index];
                             return ListTile(
                               title: Text(department),
                               onTap: () {

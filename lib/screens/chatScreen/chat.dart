@@ -552,26 +552,86 @@ class _ChatPageState extends State<ChatPage> {
                               if (isMe) {
                                 showModalBottomSheet(
                                   context: context,
-                                  builder: (ctx) => Wrap(
-                                    children: [
-                                      ListTile(
-                                        leading: const Icon(Icons.delete),
-                                        title: const Text('Benden Sil'),
-                                        onTap: () {
-                                          Navigator.of(ctx).pop();
-                                          _deleteForMe(message.mesajId);
-                                        },
+                                  backgroundColor: Colors.transparent,
+                                  builder: (ctx) => Container(
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: Radius.circular(20),
+                                        topRight: Radius.circular(20),
                                       ),
-                                      ListTile(
-                                        leading:
-                                            const Icon(Icons.delete_forever),
-                                        title: const Text('Herkesten Sil'),
-                                        onTap: () {
-                                          Navigator.of(ctx).pop();
-                                          _deleteForEveryone(message.mesajId);
-                                        },
-                                      ),
-                                    ],
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          margin:
+                                              const EdgeInsets.only(top: 10),
+                                          width: 40,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey[300],
+                                            borderRadius:
+                                                BorderRadius.circular(2),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        ListTile(
+                                          leading: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.red[50],
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(Icons.delete_outline,
+                                                color: Colors.red[400]),
+                                          ),
+                                          title: const Text(
+                                            'Benden Sil',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          subtitle: const Text(
+                                            'Bu mesaj sadece sizin sohbetinizden silinecek',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
+                                          onTap: () {
+                                            Navigator.of(ctx).pop();
+                                            _deleteForMe(message.mesajId);
+                                          },
+                                        ),
+                                        const Divider(height: 0.5),
+                                        ListTile(
+                                          leading: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.red[100],
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(Icons.delete_forever,
+                                                color: Colors.red[700]),
+                                          ),
+                                          title: const Text(
+                                            'Herkesten Sil',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          subtitle: const Text(
+                                            'Bu mesaj tüm katılımcılar için silinecek',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
+                                          onTap: () {
+                                            Navigator.of(ctx).pop();
+                                            _deleteForEveryone(message.mesajId);
+                                          },
+                                        ),
+                                        const SizedBox(height: 20),
+                                      ],
+                                    ),
                                   ),
                                 );
                               }

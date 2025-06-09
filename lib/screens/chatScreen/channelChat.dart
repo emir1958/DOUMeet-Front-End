@@ -47,10 +47,11 @@ class _ChatPageState extends State<ChannelChatPage> {
 
       print('Current User ID: $currentUserId');
       print(
-          'API URL: https://10.0.2.2:7171/api/Kanal/kanalMesajlari/$channelId');
+          'API URL: https://10.0.2.2:7171/api/KanalMesaj/kanalMesajlari/$channelId');
 
       final response = await http.get(
-        Uri.parse('https://10.0.2.2:7171/api/Kanal/kanalMesajlari/$channelId'),
+        Uri.parse(
+            'https://10.0.2.2:7171/api/KanalMesaj/kanalMesajlari/$channelId'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -119,7 +120,8 @@ class _ChatPageState extends State<ChannelChatPage> {
       final token = prefs.getString('jwtToken');
       final currentUserId = prefs.getInt('userId');
       final currentUserName = prefs.getString('fullName') ?? "Siz";
-      final currentUserProfile = prefs.getString('profileImageUrl') ?? 'https://10.0.2.2:7171/uploads/No_image.jpg';
+      final currentUserProfile = prefs.getString('profileImageUrl') ??
+          'https://10.0.2.2:7171/uploads/No_image.jpg';
 
       if (token == null) {
         _showErrorDialog("JWT token bulunamadı. Lütfen tekrar giriş yap.");
@@ -127,7 +129,7 @@ class _ChatPageState extends State<ChannelChatPage> {
       }
 
       final response = await http.post(
-        Uri.parse('https://10.0.2.2:7171/api/Kanal/mesaj-gonder'),
+        Uri.parse('https://10.0.2.2:7171/api/KanalMesaj/mesaj-gonder'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -141,7 +143,8 @@ class _ChatPageState extends State<ChannelChatPage> {
 
       if (response.statusCode == 200) {
         final responseData = jsonDecode(response.body);
-        final String gonderilmeTarihi = responseData['gonderilmeTarihi'] ?? DateTime.now().toIso8601String();
+        final String gonderilmeTarihi = responseData['gonderilmeTarihi'] ??
+            DateTime.now().toIso8601String();
 
         // Önce mesajı local olarak ekle
         setState(() {

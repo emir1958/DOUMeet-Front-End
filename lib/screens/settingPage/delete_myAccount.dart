@@ -6,6 +6,7 @@ import 'api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:pin_code_fields/pin_code_fields.dart';
 
 class DeleteMyAccount extends StatefulWidget {
   const DeleteMyAccount({super.key});
@@ -133,30 +134,36 @@ class _DeleteMyAccountState extends State<DeleteMyAccount> {
               ),
             ),
             const SizedBox(height: 24),
-            TextField(
+            PinCodeTextField(
+              appContext: context,
+              length: 4,
+              obscureText: false,
+              animationType: AnimationType.fade,
+              pinTheme: PinTheme(
+                shape: PinCodeFieldShape.box,
+                borderRadius: BorderRadius.circular(10),
+                fieldHeight: 50,
+                fieldWidth: 50,
+                activeFillColor: Colors.white,
+                inactiveFillColor: Colors.white,
+                selectedFillColor: Colors.white,
+                activeColor: const Color(0xFFE73232),
+                inactiveColor: Colors.grey,
+                selectedColor: const Color(0xFFE73232),
+              ),
+              animationDuration: const Duration(milliseconds: 300),
+              backgroundColor: Colors.transparent,
+              enableActiveFill: true,
               controller: _verificationCodeController,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 24,
-                letterSpacing: 8,
-                fontWeight: FontWeight.bold,
-              ),
-              decoration: InputDecoration(
-                hintText: "• • • •",
-                hintStyle: const TextStyle(
-                  fontSize: 24,
-                  letterSpacing: 8,
-                  color: Colors.grey,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFE73232)),
-                ),
-              ),
+              onCompleted: (v) {
+                // Kod tamamlandığında yapılacak işlemler
+              },
+              onChanged: (value) {
+                // Değer değiştiğinde yapılacak işlemler
+              },
+              beforeTextPaste: (text) {
+                return true;
+              },
             ),
             const SizedBox(height: 24),
             Row(

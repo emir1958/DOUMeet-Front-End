@@ -65,7 +65,7 @@ class _HomePageState extends State<HomePage> {
 
       final kanalRes = await http.get(
         Uri.parse(
-            'https://10.0.2.2:7171/api/Kanal/katildigim-kanallar-mesajlar'),
+            'https://10.0.2.2:7171/api/KanalMesaj/katildigim-kanallar-mesajlar'),
         headers: headers,
       );
 
