@@ -175,6 +175,36 @@ class _ChatPageState extends State<ChannelChatPage> {
     }
   }
 
+  Future<void> _uploadImageToChannel(XFile imageFile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('https://10.0.2.2:7171/api/KanalMesaj/foto-gonder'),
+      );
+
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['kanalId'] = channelId.toString();
+      request.files.add(await http.MultipartFile.fromPath(
+        'resim',
+        imageFile.path,
+      ));
+
+      var response = await request.send();
+
+      if (response.statusCode == 200) {
+        _loadChannelMessages(); // mesajları yeniden yükle
+      } else {
+        final responseBody = await response.stream.bytesToString();
+        print("Fotoğraf gönderme hatası: $responseBody");
+      }
+    } catch (e) {
+      print("Fotoğraf gönderilirken hata oluştu: $e");
+    }
+  }
+
   void _showErrorDialog(String message) {
     showDialog(
       context: context,
@@ -196,15 +226,26 @@ class _ChatPageState extends State<ChannelChatPage> {
       final result = await FilePicker.platform.pickFiles();
       if (result != null && result.files.isNotEmpty) {
         final filePath = result.files.first.path;
-        // ignore: avoid_print
-        print("File selected: $filePath");
-      } else {
-        // ignore: avoid_print
-        print("File selection canceled");
+        final prefs = await SharedPreferences.getInstance();
+        final token = prefs.getString('jwtToken');
+
+        final uri =
+            Uri.parse('https://10.0.2.2:7171/api/KanalMesaj/dosya-gonder');
+        var request = http.MultipartRequest('POST', uri)
+          ..headers['Authorization'] = 'Bearer $token'
+          ..fields['kanalId'] = channelId.toString()
+          ..files.add(await http.MultipartFile.fromPath('dosya', filePath!));
+
+        final response = await request.send();
+        if (response.statusCode == 200) {
+          _loadChannelMessages();
+        } else {
+          final responseBody = await response.stream.bytesToString();
+          print("Dosya gönderme hatası: $responseBody");
+        }
       }
     } catch (e) {
-      // ignore: avoid_print
-      print("Error picking file: $e");
+      print("Dosya gönderilirken hata oluştu: $e");
     }
   }
 
@@ -212,11 +253,7 @@ class _ChatPageState extends State<ChannelChatPage> {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
-      // ignore: avoid_print
-      print("Image selected: ${image.path}");
-    } else {
-      // ignore: avoid_print
-      print("Image selection canceled");
+      await _uploadImageToChannel(image);
     }
   }
 
@@ -224,11 +261,7 @@ class _ChatPageState extends State<ChannelChatPage> {
     final ImagePicker picker = ImagePicker();
     final XFile? photo = await picker.pickImage(source: ImageSource.camera);
     if (photo != null) {
-      // ignore: avoid_print
-      print("Photo captured: ${photo.path}");
-    } else {
-      // ignore: avoid_print
-      print("Photo capture canceled");
+      await _uploadImageToChannel(photo);
     }
   }
 
@@ -282,6 +315,52 @@ class _ChatPageState extends State<ChannelChatPage> {
   }
 
   Widget _buildMessageBubble(Map<String, dynamic> message) {
+    final msg = message['message'].toString();
+    Widget content;
+
+    if (msg.startsWith('[img]')) {
+      content = Image.network(
+        'https://10.0.2.2:7171${msg.replaceFirst('[img]', '')}',
+        width: 200,
+        fit: BoxFit.cover,
+      );
+    } else if (msg.startsWith('[file]')) {
+      final fileUrl = msg.replaceFirst('[file]', '');
+      if (isImageFile(fileUrl)) {
+        content = Image.network(
+          'https://10.0.2.2:7171$fileUrl',
+          width: 200,
+          fit: BoxFit.cover,
+        );
+      } else {
+        final fileName = fileUrl.split("/").last;
+        content = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.insert_drive_file, color: Colors.white),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                fileName,
+                style: TextStyle(
+                  color: message['isMe'] ? Colors.white : Colors.black87,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+    } else {
+      content = Text(
+        msg,
+        style: TextStyle(
+          color: message['isMe'] ? Colors.white : Colors.black87,
+          fontSize: 16,
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
@@ -373,14 +452,7 @@ class _ChatPageState extends State<ChannelChatPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        message['message'],
-                        style: TextStyle(
-                          color:
-                              message['isMe'] ? Colors.white : Colors.black87,
-                          fontSize: 16,
-                        ),
-                      ),
+                      content,
                       const SizedBox(height: 4),
                       Text(
                         message['time'],
@@ -551,5 +623,14 @@ class _ChatPageState extends State<ChannelChatPage> {
         ],
       ),
     );
+  }
+
+  bool isImageFile(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.gif') ||
+        lower.endsWith('.webp');
   }
 }

@@ -234,6 +234,48 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  Future<void> _uploadImage(XFile imageFile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+      final aliciId = _userData!['userId'];
+
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('https://10.0.2.2:7171/api/Sohbet/fotograf_gonder'),
+      );
+
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['aliciID'] = aliciId.toString();
+      request.files.add(await http.MultipartFile.fromPath(
+        'resim', // backend tarafında bu isimle karşılanacak
+        imageFile.path,
+      ));
+
+      var response = await request.send();
+
+      if (response.statusCode == 200) {
+        _loadMessages(); // yeni resmi içeren mesajları yükle
+      } else {
+        Get.snackbar('Hata', 'Fotoğraf gönderilemedi.');
+      }
+    } catch (e) {
+      print("Fotoğraf gönderme hatası: $e");
+      Get.snackbar('Hata', 'Bir hata oluştu');
+    }
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      print("Image selected: ${image.path}");
+      await _uploadImage(image); // <-- EKLE BUNU!
+    } else {
+      print("Image selection canceled");
+    }
+  }
+
   Future<void> _sendMessage() async {
     if (_messageController.text.trim().isEmpty || _userData == null) return;
 
@@ -327,28 +369,40 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final result = await FilePicker.platform.pickFiles();
       if (result != null && result.files.isNotEmpty) {
-        final filePath = result.files.first.path;
-        // ignore: avoid_print
-        print("File selected: $filePath");
-      } else {
-        // ignore: avoid_print
-        print("File selection canceled");
+        final filePath = result.files.first.path!;
+        await _uploadFile(filePath); // Yeni fonksiyon
       }
     } catch (e) {
-      // ignore: avoid_print
-      print("Error picking file: $e");
+      print("Dosya seçme hatası: $e");
+      Get.snackbar('Hata', 'Dosya gönderilemedi');
     }
   }
 
-  Future<void> _pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      // ignore: avoid_print
-      print("Image selected: ${image.path}");
-    } else {
-      // ignore: avoid_print
-      print("Image selection canceled");
+  Future<void> _uploadFile(String filePath) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwtToken');
+      final aliciId = _userData!['userId'];
+
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('https://10.0.2.2:7171/api/Sohbet/dosya_gonder'),
+      );
+
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['aliciID'] = aliciId.toString();
+      request.files.add(await http.MultipartFile.fromPath('resim', filePath));
+
+      var response = await request.send();
+
+      if (response.statusCode == 200) {
+        _loadMessages(); // Yenile
+      } else {
+        Get.snackbar('Hata', 'Dosya gönderilemedi.');
+      }
+    } catch (e) {
+      print("Dosya gönderme hatası: $e");
+      Get.snackbar('Hata', 'Dosya gönderilemedi');
     }
   }
 
@@ -356,10 +410,9 @@ class _ChatPageState extends State<ChatPage> {
     final ImagePicker picker = ImagePicker();
     final XFile? photo = await picker.pickImage(source: ImageSource.camera);
     if (photo != null) {
-      // ignore: avoid_print
       print("Photo captured: ${photo.path}");
+      await _uploadImage(photo); // <-- BUNU EKLE!
     } else {
-      // ignore: avoid_print
       print("Photo capture canceled");
     }
   }
@@ -659,15 +712,51 @@ class _ChatPageState extends State<ChatPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      message.mesajimiz,
-                                      style: TextStyle(
-                                        color: isMe
-                                            ? Colors.white
-                                            : Colors.black87,
-                                        fontSize: 16,
-                                      ),
-                                    ),
+                                    (message.mesajimiz.startsWith("[file]") ||
+                                            message.mesajimiz
+                                                .startsWith("[img]"))
+                                        ? isImageFile(message.mesajimiz)
+                                            ? Image.network(
+                                                'https://10.0.2.2:7171' +
+                                                    message.mesajimiz
+                                                        .replaceFirst(
+                                                            "[file]", "")
+                                                        .replaceFirst(
+                                                            "[img]", ""),
+                                                width: 200,
+                                              )
+                                            : Row(
+                                                children: [
+                                                  const Icon(
+                                                      Icons.insert_drive_file,
+                                                      color: Colors.grey),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      message.mesajimiz
+                                                          .split("/")
+                                                          .last,
+                                                      style: TextStyle(
+                                                        color: isMe
+                                                            ? Colors.white
+                                                            : Colors.black87,
+                                                        decoration:
+                                                            TextDecoration
+                                                                .underline,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              )
+                                        : Text(
+                                            message.mesajimiz,
+                                            style: TextStyle(
+                                              color: isMe
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                              fontSize: 16,
+                                            ),
+                                          ),
                                     const SizedBox(height: 4),
                                     Text(
                                       _formatDate(message.gonderilenTarih),
@@ -740,6 +829,14 @@ class _ChatPageState extends State<ChatPage> {
         ],
       ),
     );
+  }
+
+  bool isImageFile(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.gif');
   }
 
   String _formatDate(DateTime date) {

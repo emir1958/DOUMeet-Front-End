@@ -22,6 +22,22 @@ class _HomePageState extends State<HomePage> {
 
   int selectedIndex = 0; // Hangi sekmenin aktif olduğunu takip ediyoruz
   int? currentUserId;
+  bool isImageMessage(String mesaj) {
+    return mesaj.toString().startsWith('[img]');
+  }
+
+  bool isFileMessage(String mesaj) {
+    return mesaj.toString().startsWith('[file]');
+  }
+
+  String renderMessagePreview(String mesaj) {
+    if (isImageMessage(mesaj)) {
+      return '🖼️ Fotoğraf';
+    } else if (isFileMessage(mesaj)) {
+      return '📄 Dosya';
+    }
+    return mesaj;
+  }
 
   @override
   void initState() {
@@ -249,16 +265,25 @@ class _HomePageState extends State<HomePage> {
                       String subtitle;
                       if (isChannel) {
                         if (senderName == null || senderName.isEmpty) {
-                          subtitle = lastMessage;
+                          subtitle = renderMessagePreview(lastMessage);
                         } else if (senderId != null &&
                             myId != null &&
                             senderId == myId) {
-                          subtitle = "Siz: $lastMessage";
+                          subtitle =
+                              "Siz: ${renderMessagePreview(lastMessage)}";
                         } else {
-                          subtitle = "$senderName: $lastMessage";
+                          subtitle =
+                              "$senderName: ${renderMessagePreview(lastMessage)}";
                         }
                       } else {
-                        subtitle = lastMessage;
+                        if (senderId != null &&
+                            myId != null &&
+                            senderId == myId) {
+                          subtitle =
+                              "Siz: ${renderMessagePreview(lastMessage)}";
+                        } else {
+                          subtitle = renderMessagePreview(lastMessage);
+                        }
                       }
 
                       return Column(
