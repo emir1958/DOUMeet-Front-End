@@ -53,11 +53,11 @@ class _ViewProfileState extends State<ViewProfile> {
                 onTap: () => _showProfilePopup(context),
                 child: CircleAvatar(
                   radius: 75,
-                  backgroundImage: userData != null &&
-                          userData!['profileImageUrl'] != null
-                      ? NetworkImage(userData!['profileImageUrl'])
-                      : const AssetImage('lib/assets/image/ben.jpg')
-                          as ImageProvider,
+                  backgroundImage:
+                      userData != null && userData!['profileImageUrl'] != null
+                          ? NetworkImage(userData!['profileImageUrl'])
+                          : const AssetImage('lib/assets/image/ben.jpg')
+                              as ImageProvider,
                 ),
               ),
               const SizedBox(height: 10),
@@ -74,11 +74,14 @@ class _ViewProfileState extends State<ViewProfile> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   children: [
-                    _buildInfoBox(userData?['bolum']?.toString() ?? 'Bölüm bilgisi yok'),
+                    _buildInfoBox(
+                        userData?['bolum']?.toString() ?? 'Bölüm bilgisi yok'),
                     const SizedBox(height: 10),
-                    _buildInfoBox(userData?['sinif']?.toString() ?? 'Sınıf bilgisi yok'),
+                    _buildInfoBox(
+                        userData?['sinif']?.toString() ?? 'Sınıf bilgisi yok'),
                     const SizedBox(height: 10),
-                    _buildInfoBox(userData?['email']?.toString() ?? 'Email bilgisi yok'),
+                    _buildInfoBox(
+                        userData?['email']?.toString() ?? 'Email bilgisi yok'),
                     const SizedBox(height: 30),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
@@ -134,16 +137,17 @@ class _ViewProfileState extends State<ViewProfile> {
                 children: [
                   CircleAvatar(
                     radius: 140,
-                    backgroundImage: userData != null &&
-                            userData!['profileImageUrl'] != null
-                        ? NetworkImage(userData!['profileImageUrl'])
-                        : const AssetImage('lib/assets/image/ben.jpg')
-                            as ImageProvider,
+                    backgroundImage:
+                        userData != null && userData!['profileImageUrl'] != null
+                            ? NetworkImage(userData!['profileImageUrl'])
+                            : const AssetImage('lib/assets/image/ben.jpg')
+                                as ImageProvider,
                   ),
                   const SizedBox(height: 20),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white, size: 40),
+                    icon:
+                        const Icon(Icons.close, color: Colors.white, size: 40),
                   ),
                 ],
               ),

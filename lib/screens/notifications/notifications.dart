@@ -222,77 +222,122 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     itemCount: notifications.length,
                     itemBuilder: (context, index) {
                       final notification = notifications[index];
-                      return Card(
-                        elevation: 3,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.all(screenWidth * 0.04),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: screenWidth * 0.08,
-                                backgroundImage: NetworkImage(
-                                    notification['profilImageUrl']),
-                              ),
-                              SizedBox(width: screenWidth * 0.04),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      notification['adSoyad'] ?? '',
-                                      style: TextStyle(
-                                        fontSize: screenWidth * 0.045,
-                                        fontWeight: FontWeight.bold,
+                      return GestureDetector(
+                        onTap: () async {
+                          final userId = notification['kullaniciID'];
+                          const String apiUrl =
+                              'https://10.0.2.2:7171/api/Kullanici/getUserProfile/';
+
+                          final prefs = await SharedPreferences.getInstance();
+                          final token = prefs.getString('jwtToken');
+
+                          if (token == null) {
+                            Get.snackbar("Hata", "Token bulunamadı",
+                                backgroundColor: Colors.red,
+                                colorText: Colors.white);
+                            return;
+                          }
+
+                          try {
+                            final response = await http.get(
+                              Uri.parse('$apiUrl$userId'),
+                              headers: {
+                                'Authorization': 'Bearer $token',
+                              },
+                            );
+
+                            if (response.statusCode == 200) {
+                              final profileData = jsonDecode(response.body);
+                              Get.toNamed('/view_profile',
+                                  arguments: profileData);
+                            } else {
+                              Get.snackbar("Hata", "Profil verisi alınamadı",
+                                  backgroundColor: Colors.red,
+                                  colorText: Colors.white);
+                            }
+                          } catch (e) {
+                            Get.snackbar("Hata", "İstek başarısız: $e",
+                                backgroundColor: Colors.red,
+                                colorText: Colors.white);
+                          }
+                        },
+                        child: Card(
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.all(screenWidth * 0.04),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: screenWidth * 0.08,
+                                  backgroundImage: NetworkImage(
+                                      notification['profilImageUrl']),
+                                ),
+                                SizedBox(width: screenWidth * 0.04),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        notification['adSoyad'] ?? '',
+                                        style: TextStyle(
+                                          fontSize: screenWidth * 0.045,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
+                                      SizedBox(height: screenHeight * 0.005),
+                                      Text(
+                                        'Sana bir arkadaşlık isteği gönderdi.',
+                                        style: TextStyle(
+                                          fontSize: screenWidth * 0.04,
+                                          color: Colors.grey[700],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  children: [
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        acceptFriendRequest(
+                                            notification['kullaniciID']);
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.green,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                      child: const Text('Kabul Et',
+                                          style:
+                                              TextStyle(color: Colors.white)),
                                     ),
                                     SizedBox(height: screenHeight * 0.005),
-                                    Text(
-                                      'Sana bir arkadaşlık isteği gönderdi.',
-                                      style: TextStyle(
-                                        fontSize: screenWidth * 0.04,
-                                        color: Colors.grey[700],
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        rejectFriendRequest(
+                                            notification['kullaniciID']);
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
                                       ),
+                                      child: const Text('Reddet',
+                                          style:
+                                              TextStyle(color: Colors.white)),
                                     ),
                                   ],
                                 ),
-                              ),
-                              Column(
-                                children: [
-                                  ElevatedButton(
-                                    onPressed: () {
-                                      acceptFriendRequest(
-                                          notification['kullaniciID']);
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.green,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
-                                    child: const Text('Kabul Et',
-                                        style: TextStyle(color: Colors.white)),
-                                  ),
-                                  SizedBox(height: screenHeight * 0.005),
-                                  ElevatedButton(
-                                    onPressed: () {
-                                      rejectFriendRequest(
-                                          notification['kullaniciID']);
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
-                                    child: const Text('Reddet',
-                                        style: TextStyle(color: Colors.white)),
-                                  ),
-                                ],
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       );

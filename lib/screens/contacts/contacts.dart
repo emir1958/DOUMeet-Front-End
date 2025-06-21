@@ -81,6 +81,41 @@ class _ContactsState extends State<Contacts> {
     }
   }
 
+  Future<void> blockUser(int userId) async {
+    const String apiUrl = 'https://10.0.2.2:7171/api/Kullanici/engelle';
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwtToken');
+
+    if (token == null) {
+      Get.snackbar("Hata", "Token bulunamadı",
+          backgroundColor: Colors.red, colorText: Colors.white);
+      return;
+    }
+
+    try {
+      final response = await http.post(
+        Uri.parse(apiUrl),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: userId.toString(), // 🟢 düz sayı gönder
+      );
+
+      if (response.statusCode == 200) {
+        Get.snackbar("Başarılı", "Kullanıcı engellendi",
+            backgroundColor: Colors.green, colorText: Colors.white);
+        fetchFriends(); // Listeyi güncelle
+      } else {
+        Get.snackbar("Hata", "Engelleme başarısız: ${response.body}",
+            backgroundColor: Colors.red, colorText: Colors.white);
+      }
+    } catch (e) {
+      Get.snackbar("Hata", "Bir hata oluştu: $e",
+          backgroundColor: Colors.red, colorText: Colors.white);
+    }
+  }
+
   Future<void> removeFriend(int arkadasId) async {
     const String apiUrl = 'https://10.0.2.2:7171/api/Bildirim/arkadas_sil';
     final prefs = await SharedPreferences.getInstance();
@@ -362,13 +397,15 @@ class _ContactsState extends State<Contacts> {
             style: TextStyle(fontSize: screenWidth * 0.05)),
         trailing: IconButton(
           icon: const Icon(Icons.more_vert),
-          onPressed: () => _showOptionsDialog(context, contact['adSoyad'], contact['kullaniciID'], contact['profilImageUrl']),
+          onPressed: () => _showOptionsDialog(context, contact['adSoyad'],
+              contact['kullaniciID'], contact['profilImageUrl']),
         ),
       ),
     );
   }
 
-  void _showOptionsDialog(BuildContext context, String name, int arkadasId, String profileImageUrl) {
+  void _showOptionsDialog(BuildContext context, String name, int arkadasId,
+      String profileImageUrl) {
     showDialog(
       context: context,
       builder: (context) {
@@ -429,7 +466,8 @@ class _ContactsState extends State<Contacts> {
                   text: 'Arkadaşı Engelle',
                   iconColor: Colors.white,
                   onTap: () {
-                    Get.toNamed('/blockedUsers');
+                    Navigator.pop(context);
+                    blockUser(arkadasId);
                   },
                 ),
                 _popupMenuItem(
@@ -456,7 +494,8 @@ class _ContactsState extends State<Contacts> {
                       }
 
                       print('API isteği yapılıyor...');
-                      final apiUrl = 'https://10.0.2.2:7171/api/Kullanici/$arkadasId';
+                      final apiUrl =
+                          'https://10.0.2.2:7171/api/Kullanici/$arkadasId';
                       print('API URL: $apiUrl');
 
                       // Seçilen kullanıcının bilgilerini al
@@ -474,7 +513,7 @@ class _ContactsState extends State<Contacts> {
                       if (response.statusCode == 200) {
                         final userData = jsonDecode(response.body);
                         print('Çözümlenen kullanıcı verileri: $userData');
-                        
+
                         final profileData = {
                           'fullName': userData['adSoyad'],
                           'email': userData['email'],
@@ -483,12 +522,14 @@ class _ContactsState extends State<Contacts> {
                           'sinif': userData['sinif'],
                           'id': userData['kullaniciID']
                         };
-                        print('Profil ekranına gönderilecek veriler: $profileData');
+                        print(
+                            'Profil ekranına gönderilecek veriler: $profileData');
 
                         Navigator.pop(context); // Dialog'u kapat
                         Get.toNamed('/view_profile', arguments: profileData);
                       } else {
-                        throw Exception('Kullanıcı bilgileri alınamadı: ${response.statusCode}');
+                        throw Exception(
+                            'Kullanıcı bilgileri alınamadı: ${response.statusCode}');
                       }
                     } catch (e) {
                       print('Hata oluştu: $e');
@@ -524,7 +565,8 @@ class _ContactsState extends State<Contacts> {
 
                       // Seçilen kullanıcının bilgilerini al
                       final response = await http.get(
-                        Uri.parse('https://10.0.2.2:7171/api/Kullanici/$arkadasId'),
+                        Uri.parse(
+                            'https://10.0.2.2:7171/api/Kullanici/$arkadasId'),
                         headers: {
                           'Authorization': 'Bearer $token',
                           'Content-Type': 'application/json',
@@ -533,7 +575,7 @@ class _ContactsState extends State<Contacts> {
 
                       if (response.statusCode == 200) {
                         final userData = jsonDecode(response.body);
-                        
+
                         Navigator.pop(context); // Dialog'u kapat
                         Get.toNamed('/chatP', arguments: {
                           'userId': userData['kullaniciID'],
