@@ -400,8 +400,7 @@ class _ContactsState extends State<Contacts> {
           onPressed: () => _showOptionsDialog(context, contact['adSoyad'],
               contact['kullaniciID'], contact['profilImageUrl']),
         ),
-      ),
-    );
+      ));
   }
 
   void _showOptionsDialog(BuildContext context, String name, int arkadasId,
@@ -520,7 +519,11 @@ class _ContactsState extends State<Contacts> {
                           'profileImageUrl': userData['profilImageUrl'],
                           'bolum': userData['bolum'],
                           'sinif': userData['sinif'],
-                          'id': userData['kullaniciID']
+                          'id': userData['kullaniciID'],
+                          'aciklama': userData['aciklama'],
+                          // Fonksiyonları gönderiyoruz:
+                          'onRemoveFriend': () => _showRemoveFriendDialog(context, arkadasId),
+                          'onBlockUser': () => blockUser(arkadasId),
                         };
                         print(
                             'Profil ekranına gönderilecek veriler: $profileData');

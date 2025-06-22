@@ -16,7 +16,7 @@ class ApiService {
 
     // HTTP GET isteği gönder
     final response = await http.get(
-      Uri.parse('$baseUrl/api/Kullanici/getProfile'),
+      Uri.parse('$baseUrl/api/Kullanici/getUserProfile'),
       headers: {
         'Authorization': 'Bearer $token',
       },
@@ -333,4 +333,19 @@ class ApiService {
     }
   }
   
+    // Arkadaş sil
+  static Future<bool> arkadasSil(int arkadasId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwtToken');
+    if (token == null) return false;
+
+    final response = await http.delete(
+      Uri.parse('https://10.0.2.2:7171/api/Kullanici/arkadasSil?arkadasId=$arkadasId'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+    );
+    return response.statusCode == 200;
+  }
 }

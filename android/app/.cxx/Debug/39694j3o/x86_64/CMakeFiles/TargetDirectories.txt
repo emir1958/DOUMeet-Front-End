@@ -1,0 +1,2 @@
+C:/Projelerim/DOUMEET-Front/android/app/.cxx/Debug/39694j3o/x86_64/CMakeFiles/edit_cache.dir
+C:/Projelerim/DOUMEET-Front/android/app/.cxx/Debug/39694j3o/x86_64/CMakeFiles/rebuild_cache.dir
