@@ -1,8 +1,104 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'api_service.dart';
 
-class ChangePassword extends StatelessWidget {
+class ChangePassword extends StatefulWidget {
   const ChangePassword({super.key});
+
+  @override
+  ChangePasswordState createState() => ChangePasswordState();
+}
+
+class ChangePasswordState extends State<ChangePassword> {
+  final ApiService _apiService = ApiService();
+  final TextEditingController _currentPasswordController = TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  // Şifre değiştirme fonksiyonu
+  Future<void> _changePassword() async {
+    try {
+      // Form verilerini kontrol et
+      if (_currentPasswordController.text.trim().isEmpty) {
+        Get.snackbar("Hata", "Mevcut şifre alanı boş olamaz.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (_newPasswordController.text.trim().isEmpty) {
+        Get.snackbar("Hata", "Yeni şifre alanı boş olamaz.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (_confirmPasswordController.text.trim().isEmpty) {
+        Get.snackbar("Hata", "Şifre onayı alanı boş olamaz.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (_newPasswordController.text.trim() != _confirmPasswordController.text.trim()) {
+        Get.snackbar("Hata", "Yeni şifre ve onayı eşleşmiyor.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (_newPasswordController.text.trim().length < 6) {
+        Get.snackbar("Hata", "Yeni şifre en az 6 karakter olmalıdır.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      // Loading göster
+      Get.dialog(
+        const Center(child: CircularProgressIndicator()),
+        barrierDismissible: false,
+      );
+
+      // API çağrısı yap
+      await _apiService.changePassword(
+        currentPassword: _currentPasswordController.text.trim(),
+        newPassword: _newPasswordController.text.trim(),
+        confirmPassword: _confirmPasswordController.text.trim(),
+      );
+
+      // Loading'i kapat
+      Get.back();
+
+      // Başarı mesajı göster
+      Get.snackbar(
+        'Başarılı',
+        'Şifreniz başarıyla değiştirildi.',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+
+      // Form alanlarını temizle
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
+
+      // Sayfayı kapat
+      Navigator.pop(context);
+
+    } catch (e) {
+      // Loading'i kapat
+      Get.back();
+
+      // Hata mesajı göster
+      Get.snackbar("Hata", e.toString(),
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,24 +143,25 @@ class ChangePassword extends StatelessWidget {
               labelText: 'Mevcut Şifreniz',
               height: screenHeight * 0.07,
               fontSize: screenWidth * 0.04,
+              controller: _currentPasswordController,
             ),
             SizedBox(height: screenHeight * 0.03),
             PasswordField(
               labelText: 'Yeni Şifreniz',
               height: screenHeight * 0.07,
               fontSize: screenWidth * 0.04,
+              controller: _newPasswordController,
             ),
             SizedBox(height: screenHeight * 0.03),
             PasswordField(
               labelText: 'Yeni Şifrenizi Tekrar Giriniz',
               height: screenHeight * 0.07,
               fontSize: screenWidth * 0.04,
+              controller: _confirmPasswordController,
             ),
             SizedBox(height: screenHeight * 0.04),
             ElevatedButton(
-              onPressed: () {
-                _showConfirmationDialog(context);
-              },
+              onPressed: _changePassword,
               style: ElevatedButton.styleFrom(
                 padding: EdgeInsets.symmetric(
                   horizontal: screenWidth * 0.2,
@@ -92,112 +189,19 @@ class ChangePassword extends StatelessWidget {
   }
 }
 
-void _showConfirmationDialog(BuildContext context) {
-  showDialog(
-    context: context,
-    builder: (context) {
-      return Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFE73232), Color(0xFFB22222)],
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                ),
-              ),
-              const Icon(
-                Icons.lock,
-                color: Colors.white,
-                size: 50,
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Şifre Değiştir',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Şifrenizi değiştirmek istediğinize emin misiniz?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.white70,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: const Text(
-                      'Evet',
-                      style: TextStyle(color: Colors.black),
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: const Text(
-                      'Hayır',
-                      style: TextStyle(color: Colors.black),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
+
 
 class PasswordField extends StatefulWidget {
   final String labelText;
   final double height;
   final double fontSize;
+  final TextEditingController controller;
 
   const PasswordField({
     required this.labelText,
     required this.height,
     required this.fontSize,
+    required this.controller,
     super.key,
   });
 
@@ -230,6 +234,7 @@ class _PasswordFieldState extends State<PasswordField> {
         ),
         SizedBox(height: widget.height * 0.1),
         TextFormField(
+          controller: widget.controller,
           obscureText: _obscureText,
           cursorColor: Colors.black,
           decoration: InputDecoration(

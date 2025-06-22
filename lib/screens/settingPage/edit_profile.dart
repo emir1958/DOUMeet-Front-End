@@ -19,19 +19,112 @@ class EditProfileState extends State<EditProfile> {
   File? _image;
   final ImagePicker _picker = ImagePicker();
 
+  // Form kontrolcüleri
+  final TextEditingController _fullNameController = TextEditingController();
+  final TextEditingController _departmentController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
+  String? selectedClass;
+
   @override
   void initState() {
     super.initState();
     _fetchUserProfile();
   }
 
+  @override
+  void dispose() {
+    // Kontrolcüleri temizle
+    _fullNameController.dispose();
+    _departmentController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchUserProfile() async {
     try {
       final data = await _apiService.getUserProfile();
+      // Debug: API'den gelen veriyi konsola yazdır
+      print("API'den gelen veri: $data");
+
       setState(() {
         userProfile = data;
+        // Form alanlarını API'den gelen verilerle doldur
+        if (data != null) {
+          _fullNameController.text = data['fullName'] ?? '';
+          _departmentController.text = data['bolum'] ?? '';
+          selectedClass = data['sinif'];
+          _descriptionController.text = data['aciklama'] ?? '';
+
+          print("Form alanları dolduruldu:");
+          print("Ad Soyad: ${_fullNameController.text}");
+          print("Bölüm: ${_departmentController.text}");
+          print("Sınıf: $selectedClass");
+        }
       });
     } catch (e) {
+      Get.snackbar("Hata", e.toString(),
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+    }
+  }
+
+  // Profil güncelleme fonksiyonu
+  Future<void> _updateProfile() async {
+    try {
+      // Form verilerini kontrol et
+      if (_fullNameController.text.trim().isEmpty) {
+        Get.snackbar("Hata", "Ad ve Soyad alanı boş olamaz.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (_departmentController.text.trim().isEmpty) {
+        Get.snackbar("Hata", "Bölüm alanı boş olamaz.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      if (selectedClass == null || selectedClass!.isEmpty) {
+        Get.snackbar("Hata", "Sınıf seçimi yapılmalıdır.",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
+        return;
+      }
+
+      // Loading göster
+      Get.dialog(
+        const Center(child: CircularProgressIndicator()),
+        barrierDismissible: false,
+      );
+
+      // API çağrısı yap
+      await _apiService.updateUserProfile(
+        fullName: _fullNameController.text.trim(),
+        department: _departmentController.text.trim(),
+        className: selectedClass!,
+        description: _descriptionController.text.trim(),
+        email: userProfile?['email'], // Mevcut email'i koru
+        profileImageUrl: userProfile?['profileImageUrl'], // Mevcut profil resmini koru
+      );
+
+      // Loading'i kapat
+      Get.back();
+
+      // Başarı mesajı göster
+      Get.snackbar(
+        'Başarılı',
+        'Bilgileriniz başarıyla güncellenmiştir.',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+
+      // Sayfayı kapat
+      Navigator.pop(context);
+
+    } catch (e) {
+      // Loading'i kapat
+      Get.back();
+
+      // Hata mesajı göster
       Get.snackbar("Hata", e.toString(),
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red);
     }
@@ -176,26 +269,17 @@ class EditProfileState extends State<EditProfile> {
             ),
             SizedBox(height: screenHeight * 0.04),
             _buildInputField(
-                screenWidth, 'Ad ve Soyad', '', 'Adınızı ve Soyadınızı Girin'),
+                screenWidth, 'Ad ve Soyad', _fullNameController, 'Adınızı ve Soyadınızı Girin'),
             SizedBox(height: screenHeight * 0.03),
-            _buildInputField(screenWidth, 'Bölüm', '', 'Bölümünüzü Girin'),
+            _buildInputField(screenWidth, 'Bölüm', _departmentController, 'Bölümünüzü Girin'),
             SizedBox(height: screenHeight * 0.03),
             _buildClassDropdown(screenWidth),
             SizedBox(height: screenHeight * 0.03),
             _buildInputField(
-                screenWidth, 'Açıklama (İsteğe Bağlı)', '', 'Durumunuzu Girin'),
+                screenWidth, 'Açıklama (İsteğe Bağlı)', _descriptionController, 'Durumunuzu Girin'),
             SizedBox(height: screenHeight * 0.04),
             ElevatedButton(
-              onPressed: () {
-                Get.snackbar(
-                  'Başarılı',
-                  'Bilgileriniz başarıyla güncellenmiştir.',
-                  backgroundColor: Colors.green,
-                  colorText: Colors.white,
-                  snackPosition: SnackPosition.BOTTOM,
-                );
-                Navigator.pop(context);
-              },
+              onPressed: _updateProfile,
               style: ElevatedButton.styleFrom(
                 padding: EdgeInsets.symmetric(
                   horizontal: screenWidth * 0.3,
@@ -221,8 +305,6 @@ class EditProfileState extends State<EditProfile> {
       ),
     );
   }
-
-  String? selectedClass;
 
   Widget _buildClassDropdown(double screenWidth) {
     List<String> classOptions = [
@@ -322,7 +404,7 @@ class EditProfileState extends State<EditProfile> {
   }
 
   Widget _buildInputField(double screenWidth, String labelText,
-      String initialValue, String hintText) {
+      TextEditingController controller, String hintText) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -336,7 +418,7 @@ class EditProfileState extends State<EditProfile> {
         ),
         const SizedBox(height: 5),
         TextFormField(
-          initialValue: initialValue,
+          controller: controller,
           cursorColor: Colors.black,
           decoration: InputDecoration(
             hintText: hintText,
